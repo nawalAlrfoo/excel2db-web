@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>excel2db — Excel to database</title>
+<meta name="description" content="Turn an Excel or CSV file into a ready database. Tables, primary keys, foreign keys and relationships are detected in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Tajawal:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css?v=0.3.0">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-diagram" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 9v4a2 2 0 0 0 2 2H14"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M8 7h7"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-4 1.5-4-2-6-2.5M15 21v-3.5a3 3 0 0 0-.8-2.3c2.7-.3 5.5-1.3 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.3 4.3 0 0 0-.1-3.2s-1-.3-3.3 1.3a11.4 11.4 0 0 0-6 0C6.7 2.5 5.7 2.8 5.7 2.8a4.3 4.3 0 0 0-.1 3.2A4.6 4.6 0 0 0 4.3 9.2c0 4.6 2.8 5.7 5.5 6a3 3 0 0 0-.8 2.3V21"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 4l-8 14a2 2 0 0 0 1.7 3h16a2 2 0 0 0 1.7-3l-8-14a2 2 0 0 0-3.4 0z"/></symbol>
+  </defs>
+</svg>
+
+<div class="drag-cover" id="dragCover" hidden><div><svg class="i big"><use href="#i-upload"/></svg><p data-i18n="drop_here">Drop the file to open it</p></div></div>
+
+<div class="frame">
+
+  <aside class="side">
+    <div class="logo">excel<span>2</span>db</div>
+    <p class="side-title" data-i18n="general">General</p>
+    <nav id="sideNav">
+      <a href="#top" class="active"><svg class="i"><use href="#i-home"/></svg><span data-i18n="nav_overview">Overview</span></a>
+      <a href="#tables" class="needs-file"><svg class="i"><use href="#i-table"/></svg><span data-i18n="nav_tables">Tables</span></a>
+      <a href="#diagram" class="needs-file"><svg class="i"><use href="#i-diagram"/></svg><span data-i18n="nav_diagram">Diagram</span></a>
+      <a href="#relations" class="needs-file"><svg class="i"><use href="#i-link"/></svg><span data-i18n="nav_relations">Relationships</span></a>
+      <a href="#export" class="needs-file"><svg class="i"><use href="#i-download"/></svg><span data-i18n="nav_export">Export</span></a>
+    </nav>
+    <p class="side-title" data-i18n="tools">Tools</p>
+    <nav>
+      <a href="docs.html"><svg class="i"><use href="#i-book"/></svg><span data-i18n="nav_docs">Docs &amp; commands</span></a>
+      <a href="https://github.com/nawalAlrfoo/excel2db" target="_blank" rel="noopener"><svg class="i"><use href="#i-github"/></svg>GitHub</a>
+      <button type="button" id="langBtn"><svg class="i"><use href="#i-globe"/></svg><span data-i18n="lang_switch">العربية</span></button>
+    </nav>
+    <div class="side-foot"><svg class="i"><use href="#i-lock"/></svg><span data-i18n="privacy">Your file stays in your browser. Nothing is uploaded.</span></div>
+  </aside>
+
+  <main class="main" id="top">
+    <div class="topbar">
+      <ol class="steps" id="steps">
+        <li data-step="1"><span>1</span><b data-i18n="step1">Open a file</b></li>
+        <li data-step="2"><span>2</span><b data-i18n="step2">Review</b></li>
+        <li data-step="3"><span>3</span><b data-i18n="step3">Export</b></li>
+      </ol>
+      <div class="engine" id="engine" role="status" aria-live="polite">
+        <span class="dot"></span><span id="engineText"></span>
+      </div>
+    </div>
+
+    <!-- before a file is opened -->
+    <section id="welcome">
+      <h1 data-i18n="hello">Turn your Excel file into a database</h1>
+      <p class="lead" data-i18n="lead_empty">Every sheet becomes a table. excel2db finds the Primary Key of each table and the relationships between them, then writes the SQL for you.</p>
+
+      <label class="dropzone" id="drop" tabindex="0">
+        <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.ods,.csv,.tsv" hidden>
+        <span class="dz-icon"><svg class="i big"><use href="#i-upload"/></svg></span>
+        <span class="dz-title" data-i18n="drop">Drop an Excel or CSV file here</span>
+        <span class="dz-sub" data-i18n="drop_sub">or click to choose · .xlsx .xls .ods .csv</span>
+        <span class="dz-btn" data-i18n="choose">Choose a file</span>
+      </label>
+
+      <h2 class="samples-title" data-i18n="try">Or try an example</h2>
+      <div class="sample-grid" id="samples">
+        <button type="button" class="sample yellow" data-sample="university.xlsx"><b data-i18n="s_uni">University</b><span data-i18n="s_uni_d">students, courses, enrollments</span><em>many-to-many</em></button>
+        <button type="button" class="sample pink" data-sample="store.xlsx"><b data-i18n="s_store">Store</b><span data-i18n="s_store_d">products, orders, order items</span><em>many-to-many</em></button>
+        <button type="button" class="sample green" data-sample="library.xlsx"><b data-i18n="s_lib">Library</b><span data-i18n="s_lib_d">books, authors, members, loans</span><em>one-to-many</em></button>
+        <button type="button" class="sample blue" data-sample="clinic.xlsx"><b data-i18n="s_clinic">Clinic</b><span data-i18n="s_clinic_d">doctors, patients, appointments</span><em>one-to-many</em></button>
+        <button type="button" class="sample beige" data-sample="employees.csv"><b data-i18n="s_emp">Employees</b><span data-i18n="s_emp_d">one CSV file, one table</span><em>CSV</em></button>
+      </div>
+
+      <div class="how">
+        <div><span class="n">1</span><b data-i18n="how1">Open</b><p data-i18n="how1_d">Each sheet becomes a table. Column names, empty rows and dates are cleaned.</p></div>
+        <div><span class="n">2</span><b data-i18n="how2">Review</b><p data-i18n="how2_d">Check the Primary Keys and relationships found in your data, and change anything.</p></div>
+        <div><span class="n">3</span><b data-i18n="how3">Export</b><p data-i18n="how3_d">Download SQL for MySQL, MariaDB, PostgreSQL, SQL Server, Oracle or SQLite.</p></div>
+      </div>
+    </section>
+
+    <!-- after a file is opened -->
+    <section id="workspace" hidden>
+      <div class="file-bar">
+        <div class="file-name"><svg class="i"><use href="#i-file"/></svg><b id="fileName"></b></div>
+        <button type="button" class="btn ghost" id="newFile"><svg class="i"><use href="#i-plus"/></svg><span data-i18n="new_file">Open another file</span></button>
+      </div>
+      <p class="lead" id="lead"></p>
+
+      <div class="stats">
+        <div class="card yellow"><svg class="deco" viewBox="0 0 100 100"><path d="M38 0h24v38h38v24H62v38H38V62H0V38h38z"/></svg><h3 data-i18n="stat_tables">Tables</h3><p class="big" id="sTables">–</p><p class="sub" id="sTablesSub"></p></div>
+        <div class="card pink"><svg class="deco" viewBox="0 0 100 100"><path d="M50 90L12 52a22 22 0 0 1 38-30 22 22 0 0 1 38 30z"/></svg><h3 data-i18n="stat_rel">Relationships</h3><p class="big" id="sRel">–</p><p class="sub" id="sRelSub"></p></div>
+        <div class="card green"><svg class="deco" viewBox="0 0 100 100"><path d="M0 10h100L50 95z"/></svg><h3 data-i18n="stat_rows">Rows</h3><p class="big" id="sRows">–</p><p class="sub" data-i18n="stat_rows_sub">ready to insert</p></div>
+        <div class="card blue" id="checkCard"><svg class="deco" viewBox="0 0 100 100"><path d="M50 0l12 30 32-6-20 26 20 26-32-6-12 30-12-30-32 6 20-26L6 24l32 6z"/></svg><h3 data-i18n="stat_check">Check</h3><p class="big" id="sCheck">–</p><p class="sub" id="sCheckSub"></p></div>
+      </div>
+
+      <div class="two" id="tables">
+        <div>
+          <div class="sec-head"><h2 data-i18n="tables">Tables</h2></div>
+          <ul class="tlist" id="tlist"></ul>
+        </div>
+        <div>
+          <div class="sec-head"><h2 data-i18n="details">Table details</h2><span class="hint" data-i18n="details_hint">Edit a type or tick a Primary Key. Changes are checked at once.</span></div>
+          <div class="details" id="details"></div>
+        </div>
+      </div>
+
+      <div id="diagram">
+        <div class="sec-head"><h2 data-i18n="diagram">Diagram</h2><span class="hint" data-i18n="diagram_hint">Click a table to open it.</span></div>
+        <div class="diagram" id="diagramBox"></div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="right">
+    <section id="aside-empty" class="aside-card">
+      <svg class="i big"><use href="#i-lock"/></svg>
+      <h3 data-i18n="private_t">Private by design</h3>
+      <p data-i18n="private_d">The library runs inside your browser with Python (Pyodide). Your file is read on your computer and never sent to a server.</p>
+      <a class="btn" href="docs.html"><svg class="i"><use href="#i-book"/></svg><span data-i18n="read_docs">Read the docs</span></a>
+    </section>
+
+    <section id="relations" hidden>
+      <div class="sec-head"><h2 data-i18n="relations">Relationships</h2><span class="count" id="relCount"></span></div>
+      <div class="problems" id="problems"></div>
+      <ul class="rlist" id="rlist"></ul>
+      <details class="add" id="addBox">
+        <summary><svg class="i"><use href="#i-plus"/></svg><span data-i18n="add_rel">Add a relationship</span></summary>
+        <form id="addForm">
+          <label><span data-i18n="add_from">Column</span><select id="addFrom"></select></label>
+          <label><span data-i18n="add_to">Points to</span><select id="addTo"></select></label>
+          <div class="row"><select id="addKind" aria-label="kind"><option>one-to-many</option><option>one-to-one</option></select><button type="submit" class="btn dark" data-i18n="add">Add</button></div>
+        </form>
+      </details>
+    </section>
+
+    <section class="export" id="export" hidden>
+      <div class="sec-head"><h2 data-i18n="export">Export</h2></div>
+      <p class="label" data-i18n="database">Database</p>
+      <div class="pills" id="dialects" role="radiogroup">
+        <button type="button" class="pill on" role="radio" aria-checked="true" data-dialect="mysql">MySQL</button>
+        <button type="button" class="pill" role="radio" aria-checked="false" data-dialect="mariadb">MariaDB</button>
+        <button type="button" class="pill" role="radio" aria-checked="false" data-dialect="postgresql">PostgreSQL</button>
+        <button type="button" class="pill" role="radio" aria-checked="false" data-dialect="mssql">SQL Server</button>
+        <button type="button" class="pill" role="radio" aria-checked="false" data-dialect="oracle">Oracle</button>
+        <button type="button" class="pill" role="radio" aria-checked="false" data-dialect="sqlite">SQLite</button>
+      </div>
+      <button type="button" class="btn dark wide" id="dlSql" disabled><svg class="i"><use href="#i-download"/></svg><span data-i18n="dl_sql">Download .sql</span></button>
+      <div class="btn-row">
+        <button type="button" class="btn" id="dlDb" disabled><svg class="i"><use href="#i-db"/></svg><span data-i18n="dl_db">SQLite .db</span></button>
+        <button type="button" class="btn" id="dlPlan" disabled><svg class="i"><use href="#i-file"/></svg><span data-i18n="dl_plan">Plan .json</span></button>
+        <button type="button" class="btn" id="copySql" disabled><svg class="i"><use href="#i-copy"/></svg><span data-i18n="copy">Copy</span></button>
+      </div>
+      <details class="sql-wrap" id="sqlWrap">
+        <summary data-i18n="show_sql">Show the SQL</summary>
+        <pre class="sql" id="sqlBox"></pre>
+      </details>
+    </section>
+  </aside>
+
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button type="button" id="toastUndo" data-i18n="undo" hidden>Undo</button></div>
+<footer class="foot"><span data-i18n="made_by">Made by Nawal Alrfoo</span> · <a href="https://nawal.pro" target="_blank" rel="noopener">nawal.pro</a></footer>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
+<script src="app.js?v=0.3.0"></script>
+</body>
+</html>
