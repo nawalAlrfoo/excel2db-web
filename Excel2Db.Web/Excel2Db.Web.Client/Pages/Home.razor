@@ -186,6 +186,7 @@
     {
         if (_busy) return;
         _result = null; _sql = ""; _fileName = name; _error = null; _busy = true; _diagramNote = null; _loadId++;
+        StateHasChanged(); await Task.Delay(30);   // let the page show "working" before the long, single-threaded analysis
         try { var bytes = await read(); var data = WorkbookReader.Read(name, bytes); _result = new AnalysisResult(data, Analyzer.BuildPlan(data)); _selected = data.Tables.FirstOrDefault()?.Name ?? ""; Refresh(); }
         catch (Exception ex) { _error = ex is InvalidDataException ? ex.Message : T("Could not read this file. Check that it is a supported, unprotected spreadsheet.", "تعذرت قراءة الملف. تحقق من أنه ملف مدعوم وغير محمي بكلمة مرور."); }
         finally { _busy = false; }

@@ -16,7 +16,8 @@ public static class Analyzer
         {
             if (keys[table.Name].Count == 1 && keys[table.Name][0] == column) continue;
             if (!column.EndsWith("_id", StringComparison.Ordinal)) continue;
-            var values = table.Rows.Select(r => r[table.Columns.IndexOf(column)]).Where(v => v is not null).ToList();
+            var columnIndex = table.Columns.IndexOf(column);
+            var values = table.Rows.Select(r => r[columnIndex]).Where(v => v is not null).ToList();
             if (values.Count == 0) continue;
             var matches = new List<(bool NameMatch, string Table, string Column)>();
             foreach (var target in data.Tables)
@@ -24,8 +25,8 @@ public static class Analyzer
                 if (target.Name == table.Name || keys[target.Name].Count != 1) continue;
                 var key = keys[target.Name][0]; var keyIndex = target.Columns.IndexOf(key);
                 if (keyIndex < 0) continue;
-                var keyValues = target.Rows.Select(r => r[keyIndex]).Where(v => v is not null).ToList();
-                if (values.All(v => keyValues.Any(k => SameValue(v, k))))
+                var keyValues = KeySet(target.Rows.Select(r => r[keyIndex]));
+                if (values.All(v => keyValues.Contains(ValueKey(v))))
                     matches.Add((NameMatches(column, target.Name), target.Name, key));
             }
             var match = matches.OrderByDescending(x => x.NameMatch).ThenByDescending(x => x.Table, StringComparer.Ordinal).FirstOrDefault();
@@ -84,8 +85,8 @@ public static class Analyzer
             var target = data.Tables.FirstOrDefault(t => t.Name == split[0]);
             if (target is null || !target.Columns.Contains(split[1])) { problems.Add($"{rel.References} does not exist"); continue; }
             var fkIndex = table.Columns.IndexOf(rel.Column); var pkIndex = target.Columns.IndexOf(split[1]);
-            var targets = target.Rows.Select(r => r[pkIndex]).Where(v => v is not null).ToList();
-            var missing = table.Rows.Select(r => r[fkIndex]).Where(v => v is not null && !targets.Any(k => SameValue(v, k))).Take(5).ToList();
+            var targets = KeySet(target.Rows.Select(r => r[pkIndex]));
+            var missing = table.Rows.Select(r => r[fkIndex]).Where(v => v is not null && !targets.Contains(ValueKey(v))).Take(5).ToList();
             if (missing.Count > 0) problems.Add($"{rel.Table}.{rel.Column} has values not found in {rel.References}: {string.Join(", ", missing)}");
             if (rel.Kind == "one-to-one")
             {
@@ -98,7 +99,8 @@ public static class Analyzer
 
     public static string GuessType(WorkbookTable table, string column)
     {
-        var values = table.Rows.Select(r => r[table.Columns.IndexOf(column)]).Where(v => v is not null).ToList();
+        var columnIndex = table.Columns.IndexOf(column);
+        var values = table.Rows.Select(r => r[columnIndex]).Where(v => v is not null).ToList();
         if (values.Count == 0) return "VARCHAR(50)";
         if (values.All(v => v is bool)) return "BOOLEAN";
         if (values.All(v => IsInteger(v))) return values.Any(v => !FitsInt32(v)) ? "BIGINT" : "INTEGER";
@@ -113,7 +115,8 @@ public static class Analyzer
         var candidates = new List<(int Score, string Column)>();
         foreach (var col in table.Columns)
         {
-            var values = table.Rows.Select(r => r[table.Columns.IndexOf(col)]).ToList();
+            var columnIndex = table.Columns.IndexOf(col);
+            var values = table.Rows.Select(r => r[columnIndex]).ToList();
             if (values.Any(v => v is null) || values.Distinct().Count() != values.Count) continue;
             var score = col == "id" ? 3 : col == $"{table.Name}_id" || col == $"{table.Name.TrimEnd('s')}_id" ? 2 : col.EndsWith("id", StringComparison.Ordinal) ? 1 : 0;
             if (values.All(IsInteger)) score++;
@@ -131,12 +134,19 @@ public static class Analyzer
         return new[] { baseName, baseName + "s", baseName + "es", baseName.EndsWith('y') ? baseName[..^1] + "ies" : baseName }.Contains(table, StringComparer.Ordinal);
     }
 
-    private static bool SameValue(object? a, object? b)
+    // One text key per value, so looking a value up is a hash lookup instead of a scan of the whole column.
+    // Numbers compare by value (1, 1.0 and "1" give the same key).
+    private static string ValueKey(object? v)
     {
-        if (a is null || b is null) return a is null && b is null;
-        if (IsNumber(a) && IsNumber(b)) return Convert.ToDecimal(a, CultureInfo.InvariantCulture) == Convert.ToDecimal(b, CultureInfo.InvariantCulture);
-        return string.Equals(Convert.ToString(a, CultureInfo.InvariantCulture), Convert.ToString(b, CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        if (IsNumber(v))
+        {
+            try { return Convert.ToDecimal(v, CultureInfo.InvariantCulture).ToString("0.############################", CultureInfo.InvariantCulture); }
+            catch (OverflowException) { return Convert.ToString(v, CultureInfo.InvariantCulture) ?? ""; }
+        }
+        return Convert.ToString(v, CultureInfo.InvariantCulture) ?? "";
     }
+    private static HashSet<string> KeySet(IEnumerable<object?> values) =>
+        values.Where(v => v is not null).Select(ValueKey).ToHashSet(StringComparer.Ordinal);
     private static string Signature(IEnumerable<object?> values)
     {
         var parts = values.Select(v => Convert.ToString(v, CultureInfo.InvariantCulture) ?? "");
