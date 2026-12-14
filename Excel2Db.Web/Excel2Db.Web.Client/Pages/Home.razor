@@ -3,6 +3,7 @@
 @using System.Text.Json
 @inject HttpClient Http
 @inject IJSRuntime JS
+@implements IDisposable
 <PageTitle>excel2db — Excel to database</PageTitle>
 
 <div class="frame" lang="@_lang" dir="@(_lang == "ar" ? "rtl" : "ltr")">
@@ -85,7 +86,27 @@
                     }
                 </div>
 
-                <div id="diagram"><div class="sec-head"><h2>@T("Diagram", "المخطط")</h2></div><div class="diagram"><div class="schema-cards">@foreach(var t in _result.Data.Tables){<button class="schema-card" @onclick="() => _selected = t.Name"><b>@t.Name</b><span>@string.Join(" · ", _result.Plan.Tables[t.Name].PrimaryKey.Select(k => "PK " + k))</span><span>@string.Join(" · ", _result.Plan.Relationships.Where(r => r.Table == t.Name).Select(r => $"FK {r.Column} → {r.References}"))</span></button>}</div></div></div>
+                <div id="diagram">
+                    <div class="sec-head"><h2>@T("Diagram", "المخطط")</h2></div>
+                    <div class="pills diagram-styles" role="radiogroup" aria-label="@T("Diagram style", "شكل المخطط")">
+                        @foreach (var style in DiagramStyles)
+                        {
+                            <button type="button" role="radio" aria-checked="@(_diagramStyle == style.Id)" class="pill @(_diagramStyle == style.Id ? "on" : "")" @onclick="() => _diagramStyle = style.Id">@T(style.En, style.Ar)</button>
+                        }
+                    </div>
+                    <p class="hint diagram-hint">@DiagramHint()</p>
+                    <div class="diagram" id="erd"></div>
+                    <div class="diagram-tools">
+                        <span class="label">@T("Download", "تنزيل")</span>
+                        <button type="button" class="btn" @onclick="DownloadDiagramSvg">SVG</button>
+                        <button type="button" class="btn" @onclick="DownloadDiagramPng">PNG</button>
+                        <span class="label">@T("Copy as", "نسخ بصيغة")</span>
+                        <button type="button" class="btn" @onclick="CopyMermaid">Mermaid</button>
+                        <button type="button" class="btn" @onclick="CopyDbml">DBML</button>
+                        <button type="button" class="btn" @onclick="CopyPlantUml">PlantUML</button>
+                    </div>
+                    @if (_diagramNote is not null) { <p class="hint" role="status">@_diagramNote</p> }
+                </div>
             </section>
         }
     </main>
@@ -125,6 +146,16 @@
     private string _lang = "en", _dialect = "mysql", _fileName = "", _selected = "", _newFrom = "", _newTo = "", _sql = "";
     private string? _error;
     private bool _busy;
+    private sealed record DiagramStyle(string Id, string En, string Ar);
+    private static readonly DiagramStyle[] DiagramStyles = [
+        new("tables", "Tables", "جداول"),
+        new("crow", "Crow's foot", "Crow's foot"),
+        new("chen", "Chen (ER)", "Chen (ER)"),
+        new("graph", "Overview", "نظرة عامة")];
+    private string _diagramStyle = "tables", _lastDiagram = "";
+    private string? _diagramNote;
+    private int _loadId;
+    private DotNetObjectReference<Home>? _self;
     private WorkbookTable? SelectedTable => _result?.Data.Tables.FirstOrDefault(t => t.Name == _selected);
     private List<(string Left, string Right, string Via)> ManyToMany() => _result is null ? [] : _result.Plan.Tables
         .Where(x => x.Value.PrimaryKey.Count == 2)
@@ -138,6 +169,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender) { try { _lang = await JS.InvokeAsync<string>("excel2db.getLanguage") == "ar" ? "ar" : "en"; await JS.InvokeVoidAsync("excel2db.setLanguage", _lang); StateHasChanged(); } catch (JSException) { } }
+        await DrawDiagram();
     }
 
     private async Task ToggleLanguage() { _lang = _lang == "en" ? "ar" : "en"; await JS.InvokeVoidAsync("excel2db.setLanguage", _lang); }
@@ -153,7 +185,7 @@
     private async Task Open(string name, Func<Task<byte[]>> read)
     {
         if (_busy) return;
-        _result = null; _sql = ""; _fileName = name; _error = null; _busy = true;
+        _result = null; _sql = ""; _fileName = name; _error = null; _busy = true; _diagramNote = null; _loadId++;
         try { var bytes = await read(); var data = WorkbookReader.Read(name, bytes); _result = new AnalysisResult(data, Analyzer.BuildPlan(data)); _selected = data.Tables.FirstOrDefault()?.Name ?? ""; Refresh(); }
         catch (Exception ex) { _error = ex is InvalidDataException ? ex.Message : T("Could not read this file. Check that it is a supported, unprotected spreadsheet.", "تعذرت قراءة الملف. تحقق من أنه ملف مدعوم وغير محمي بكلمة مرور."); }
         finally { _busy = false; }
@@ -192,5 +224,57 @@
         try { await JS.InvokeVoidAsync("navigator.clipboard.writeText", _sql); }
         catch (JSException) { _error = T("Copying was blocked by the browser. Use Download .sql instead.", "منع المتصفح النسخ. استخدم تنزيل .sql بدلًا منه."); }
     }
+    private string DiagramHint() => _diagramStyle switch
+    {
+        "crow" => T("Database style: each line end shows one (two bars) or many (a crow's foot) rows.", "أسلوب قواعد البيانات: طرف كل خط يبيّن صفاً واحداً (خطين) أو عدة صفوف (رجل الغراب)."),
+        "chen" => T("The style taught in database courses: entities, relationship diamonds, and 1 / N / M.", "الأسلوب المستخدم في مواد قواعد البيانات: كيانات، ومعيّنات للعلاقات، و 1 / N / M."),
+        "graph" => T("Tables only, sized by their rows. Each arrow points to the table it references.", "الجداول فقط، وحجم كل دائرة حسب عدد صفوفها. كل سهم يشير إلى الجدول المرتبط به."),
+        _ => T("Each table with its columns. PK is the Primary Key and FK a Foreign Key. Click a table to open it.", "كل جدول مع أعمدته. PK هو المفتاح الرئيسي و FK المفتاح الخارجي. اضغط على جدول لفتحه.")
+    };
+
+    private async Task DrawDiagram()
+    {
+        if (_result is null) { _lastDiagram = ""; return; }
+        var key = $"{_loadId}|{_diagramStyle}|{_selected}|{JsonSerializer.Serialize(_result.Plan)}";
+        if (key == _lastDiagram) return;
+        _lastDiagram = key;
+        _self ??= DotNetObjectReference.Create(this);
+        var counts = _result.Data.Tables.ToDictionary(t => t.Name, t => t.Count);
+        try { await JS.InvokeVoidAsync("excel2dbDiagram.draw", "erd", _result.Plan, _diagramStyle, _selected, counts, _self); }
+        catch (JSException) { _lastDiagram = ""; }
+    }
+
+    [JSInvokable]
+    public void SelectFromDiagram(string table)
+    {
+        if (_result?.Data.Tables.Any(t => t.Name == table) != true) return;
+        _selected = table;
+        StateHasChanged();
+    }
+
+    private async Task DownloadDiagramSvg() => await JS.InvokeVoidAsync("excel2dbDiagram.downloadSvg", "erd", $"{SafeBase()}.{_diagramStyle}.svg");
+    private async Task DownloadDiagramPng() => await JS.InvokeVoidAsync("excel2dbDiagram.downloadPng", "erd", $"{SafeBase()}.{_diagramStyle}.png");
+    private Task CopyMermaid() => CopyDiagramText("mermaid", "Mermaid", "mmd");
+    private Task CopyDbml() => CopyDiagramText("dbml", "DBML", "dbml");
+    private Task CopyPlantUml() => CopyDiagramText("plantuml", "PlantUML", "puml");
+
+    private async Task CopyDiagramText(string format, string label, string extension)
+    {
+        if (_result is null) return;
+        var text = await JS.InvokeAsync<string>("excel2dbDiagram.text", _result.Plan, format);
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            _diagramNote = T($"{label} copied. Paste it into a {label} editor to see the diagram.", $"تم نسخ {label}. الصقه في محرر {label} لترى المخطط.");
+        }
+        catch (JSException)
+        {
+            await JS.InvokeVoidAsync("excel2db.download", $"{SafeBase()}.{extension}", text, "text/plain;charset=utf-8");
+            _diagramNote = T($"Copying was blocked, so the {label} file was downloaded instead.", $"منع المتصفح النسخ، فتم تنزيل ملف {label} بدلاً منه.");
+        }
+    }
+
+    public void Dispose() => _self?.Dispose();
+
     private string SafeBase() => Path.GetFileNameWithoutExtension(_fileName).Replace(' ', '_');
 }
