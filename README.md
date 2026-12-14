@@ -1,43 +1,43 @@
 # excel2db web
 
-A website for the [excel2db](https://github.com/nawalAlrfoo/excel2db) Python library: open an Excel or CSV file,
-review the tables, keys and relationships it finds, and download SQL for MySQL, MariaDB, PostgreSQL,
-SQL Server, Oracle or SQLite. English and Arabic.
+A Blazor WebAssembly app for reviewing Excel/CSV tables, primary keys and relationships, then exporting SQL
+for MySQL, MariaDB, PostgreSQL, SQL Server, Oracle or SQLite. English and Arabic.
 
-The library runs inside the browser with [Pyodide](https://pyodide.org), so the file never leaves the computer.
-There is no server and no build step: these are plain HTML, CSS and JavaScript files.
+## Privacy
 
-## How it uses the library
+The app is static files only: there is no server code. File reading, analysis and SQL generation run in C#
+inside the browser through .NET WebAssembly, so user files are never uploaded. File size is limited to 25 MB.
 
-`app.js` loads a released version of the library from its GitHub repository through jsDelivr:
+## Run locally
 
-```js
-const LIB_VERSION = "v0.2.0";
+Install the .NET 10 SDK, then run:
+
+```powershell
+dotnet run --project .\Excel2Db.Web\Excel2Db.Web.Client\Excel2Db.Web.Client.csproj
 ```
 
-To use a newer library version, tag it in the library repository (`git tag v0.3.0 && git push --tags`)
-and change that line.
+It opens at `http://127.0.0.1:8001`.
 
-## Run it locally
+## Build
 
-```bash
-python -m http.server 8000 --bind 127.0.0.1
-# open http://127.0.0.1:8000/
+```powershell
+dotnet publish .\Excel2Db.Web\Excel2Db.Web.Client\Excel2Db.Web.Client.csproj -c Release -o .\publish
 ```
 
-To try a local copy of the library instead of the released one, serve the library folder on another port
-and open `http://127.0.0.1:8000/?lib=http://127.0.0.1:8001/src/excel2db/`.
+The site is the `publish\wwwroot` folder. Any static host can serve it.
 
 ## Publish
 
-Deploy this repository as a static site (Vercel, Netlify or GitHub Pages). On Vercel choose
-Framework Preset **Other**, with no build command.
+On Vercel, import this repository. `vercel.json` runs `build.sh`, which installs .NET 10 on the build machine,
+publishes the app and serves `publish/wwwroot`. No settings need to be changed in Vercel.
 
-## Files
+Any other static host (Netlify, GitHub Pages, Cloudflare Pages) can serve the `publish/wwwroot` folder too.
 
-| File | What it is |
-| --- | --- |
-| `index.html`, `style.css`, `app.js` | the app |
-| `bridge.py` | small Python glue between the page and the library |
-| `docs.html` | docs and commands, in English and Arabic |
-| `samples/` | example files: university, store, library, clinic, employees.csv |
+## Project layout
+
+- `Excel2Db.Web/Excel2Db.Web.Client`: the Blazor WebAssembly app.
+  - `Core/`: C# spreadsheet reading, relationship detection and SQL generation.
+  - `Pages/Home.razor`: the main page.
+  - `wwwroot/`: `index.html`, styles, `docs.html`, `samples/` and `vendor/sql-wasm-inline.js`
+    (pinned sql.js 1.17.0 for SQLite downloads; MIT license beside it).
+- `legacy-static/`: the earlier static version that ran the Python library with Pyodide, kept for reference.

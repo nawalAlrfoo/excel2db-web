@@ -2,3 +2,7 @@ __pycache__/
 *.plan.json
 *.sql
 *.db
+**/bin/
+**/obj/
+**/.vs/
+publish/

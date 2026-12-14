@@ -3,9 +3,7 @@
   // The website uses a released version of the excel2db library, straight from its GitHub repository.
   // To move to a new library version: tag it in the library repo (git tag v0.3.0), then change this line.
   const LIB_VERSION = "v0.2.0";
-  // ?lib=<url of a src/excel2db/ folder> tries another copy, for example a local one while developing
-  const LIB_URL = new URLSearchParams(location.search).get("lib")
-    || `https://cdn.jsdelivr.net/gh/nawalAlrfoo/excel2db@${LIB_VERSION}/src/excel2db/`;
+  const LIB_URL = `https://cdn.jsdelivr.net/gh/nawalAlrfoo/excel2db@${LIB_VERSION}/src/excel2db/`;
   const BADGE_COLORS = ["#F3D86E", "#F5B8D8", "#A7B46C", "#B8C9EE", "#EDE6D6", "#F2C9A0"];
   const SQL_EXT = { mysql: "mysql", mariadb: "mariadb", postgresql: "postgres", mssql: "sqlserver", oracle: "oracle", sqlite: "sqlite" };
 
@@ -173,6 +171,8 @@
   // ---------- opening files ----------
   async function openFile(name, getBytes) {
     if (S.busy) return;
+    Object.assign(S, { plan: null, preview: null, profile: null, problems: [], selected: null, file: "", sql: "" });
+    render();
     S.busy = true;
     $("drop").classList.add("busy");
     document.querySelectorAll("[data-sample]").forEach((b) => { b.disabled = true; });

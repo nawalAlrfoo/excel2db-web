@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>excel2db — Docs and commands</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Tajawal:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css?v=0.3.0">
+</head>
+<body>
+<div class="frame docs-frame">
+  <aside class="side">
+    <div class="logo">excel2db</div>
+    <nav>
+      <a href="./"><span class="ico">▦</span><span class="t-en">Open the app</span><span class="t-ar">افتح الأداة</span></a>
+      <a href="#" class="active"><span class="ico">?</span><span class="t-en">Docs &amp; commands</span><span class="t-ar">الشرح والأوامر</span></a>
+      <a href="https://github.com/nawalAlrfoo/excel2db" target="_blank" rel="noopener"><span class="ico">⌥</span>GitHub</a>
+      <button type="button" id="langBtn"><span class="ico">ع</span><span class="t-en">العربية</span><span class="t-ar">English</span></button>
+    </nav>
+  </aside>
+  <main class="main docs">
+    <div data-lang="en">
+<section><h1>excel2db</h1>
+<p class="lead">A Python library that turns an Excel or CSV file into a ready database. Every sheet becomes a table. It finds the Primary Key of each table and the Foreign Keys between them from the data itself, then writes the SQL.</p></section>
+
+<section><h2>Install</h2>
+<p>You need Python 3.10 or newer. On Windows, write <code>py -m pip</code> in place of <code>pip</code>.</p>
+<pre>pip install git+https://github.com/nawalAlrfoo/excel2db</pre>
+<p>For <code>.ods</code> files also run <code>pip install odfpy</code>. Check it works:</p>
+<pre>excel2db --version</pre></section>
+
+<section><h2>Quick start</h2>
+<pre>excel2db review shop.xlsx      # detect keys and relationships
+excel2db convert shop.xlsx     # write shop.sql</pre>
+<p>Between the two commands you can open <code>shop.plan.json</code> and change any type, key or relationship. Run <code>review</code> again to check your edits before you convert.</p></section>
+
+<section><h2>Commands</h2>
+<table class="doc-table"><tr><th>Command</th><th>What it does</th></tr><tr><td><code>excel2db review FILE</code></td><td>Detects the Primary Key of each table and the relationships, and saves them in FILE.plan.json.</td></tr>
+<tr><td><code>excel2db review FILE --new</code></td><td>Detects again from scratch and ignores your edits to the plan.</td></tr>
+<tr><td><code>excel2db convert FILE</code></td><td>Writes FILE.sql for MySQL, with tables, keys and data.</td></tr>
+<tr><td><code>excel2db convert FILE -d postgresql</code></td><td>Chooses the database: mysql, mariadb, postgresql, mssql, oracle or sqlite.</td></tr>
+<tr><td><code>excel2db convert FILE -o out.sql</code></td><td>Saves the SQL under another name.</td></tr>
+<tr><td><code>excel2db convert FILE --db FILE.db</code></td><td>Builds a ready SQLite database file.</td></tr>
+<tr><td><code>excel2db profile FILE</code></td><td>Shows each column: its type, unique and empty values, min/max or the most common values.</td></tr>
+<tr><td><code>excel2db --help</code></td><td>Lists every command and option.</td></tr></table>
+<p class="note">If Windows does not know <code>excel2db</code>, write <code>py -m excel2db</code> instead.</p></section>
+
+<section><h2>Files and databases</h2>
+<p><b>Input:</b> <code>.xlsx</code>, <code>.xlsm</code>, <code>.xls</code>, <code>.ods</code>, <code>.csv</code>, <code>.tsv</code>, or a folder of them. A CSV file becomes one table named after the file. CSV files saved by Excel on Arabic Windows are read correctly.</p>
+<p><b>Output:</b></p><div class="dbchips"><span class="dbchip">MySQL <code>-d mysql</code></span><span class="dbchip">MariaDB <code>-d mariadb</code></span><span class="dbchip">PostgreSQL <code>-d postgresql</code></span><span class="dbchip">SQL Server <code>-d mssql</code></span><span class="dbchip">Oracle <code>-d oracle</code></span><span class="dbchip">SQLite <code>-d sqlite</code></span></div></section>
+
+<section><h2>Prepare your Excel file</h2>
+<ol><li>One table per sheet, with the column names in the first row.</li>
+<li>Each table has an <code>id</code> column whose values do not repeat.</li>
+<li>A linking column is named after the table it points to, plus <code>_id</code>: <code>customer_id</code> points to <code>customers</code>.</li></ol>
+<p>Empty rows, spaces or Arabic in column names, dates typed as text, numbers that became <code>1.0</code> and reserved words such as <code>order</code> are handled for you.</p></section>
+
+<section><h2>How relationships are found</h2>
+<table class="doc-table"><tr><th>Rule</th><th>Meaning</th></tr>
+<tr><td>Primary Key</td><td>A column with no repeated and no empty values. <code>id</code> and whole numbers are preferred.</td></tr>
+<tr><td>Foreign Key</td><td>A column ending in <code>_id</code> whose every value exists in another table’s Primary Key.</td></tr>
+<tr><td>one-to-many / one-to-one</td><td>Repeated values mean one-to-many; unique values mean one-to-one.</td></tr>
+<tr><td>many-to-many</td><td>A table with no <code>id</code> whose key is two Foreign Keys, such as <code>order_items</code>.</td></tr></table>
+<p>One value with no match in the other table is enough to drop a relationship. That is why the plan can be reviewed and edited.</p></section>
+
+<section><h2>Use it from Python</h2><pre>import excel2db
+
+tables = excel2db.load_file("shop.xlsx")      # .xlsx, .ods, .csv or a folder
+plan = excel2db.build_plan(tables)            # keys, types, relationships
+print(excel2db.check_plan(plan, tables))      # [] means no problems
+sql = excel2db.to_sql(tables, "postgresql", plan)
+excel2db.to_sqlite(tables, "shop.db", plan)</pre></section>
+
+<section><h2>This website</h2>
+<p>The website is built with ASP.NET Core and Blazor WebAssembly. File reading and analysis run in C# in your browser; your file is never uploaded to the server. The website and the Python command-line library share the same workflow, while the browser app has its own C# implementation.</p>
+<p><a class="btn dark" href="./">Open the app</a></p></section>
+</div>
+    <div data-lang="ar">
+<section><h1>excel2db</h1>
+<p class="lead">مكتبة Python تحوّل ملف Excel أو CSV إلى قاعدة بيانات جاهزة. كل ورقة تصبح جدولاً، والمكتبة تحدد Primary Key لكل جدول و Foreign Key بين الجداول من البيانات نفسها، ثم تكتب SQL.</p></section>
+
+<section><h2>التثبيت</h2>
+<p>تحتاج Python بنسخة 3.10 أو أحدث. على Windows اكتب <code>py -m pip</code> بدل <code>pip</code>.</p>
+<pre>pip install git+https://github.com/nawalAlrfoo/excel2db</pre>
+<p>لملفات <code>.ods</code> شغّل أيضاً <code>pip install odfpy</code>. وللتأكد من التثبيت:</p>
+<pre>excel2db --version</pre></section>
+
+<section><h2>البداية السريعة</h2>
+<pre>excel2db review shop.xlsx      # detect keys and relationships
+excel2db convert shop.xlsx     # write shop.sql</pre>
+<p>بين الأمرين تستطيع فتح <code>shop.plan.json</code> وتعديل أي نوع أو مفتاح أو علاقة، ثم تشغيل <code>review</code> مرة ثانية لفحص تعديلاتك قبل التصدير.</p></section>
+
+<section><h2>الأوامر</h2>
+<table class="doc-table"><tr><th>الأمر</th><th>ماذا يفعل</th></tr><tr><td><code>excel2db review FILE</code></td><td>يحدد Primary Key لكل جدول والعلاقات بين الجداول، ويحفظها في FILE.plan.json.</td></tr>
+<tr><td><code>excel2db review FILE --new</code></td><td>يعيد الاكتشاف من الصفر ويتجاهل تعديلاتك على الخطة.</td></tr>
+<tr><td><code>excel2db convert FILE</code></td><td>يكتب FILE.sql لقاعدة MySQL، وفيه الجداول والمفاتيح والبيانات.</td></tr>
+<tr><td><code>excel2db convert FILE -d postgresql</code></td><td>يختار نوع القاعدة: mysql أو mariadb أو postgresql أو mssql أو oracle أو sqlite.</td></tr>
+<tr><td><code>excel2db convert FILE -o out.sql</code></td><td>يحفظ الـ SQL باسم آخر.</td></tr>
+<tr><td><code>excel2db convert FILE --db FILE.db</code></td><td>يبني قاعدة SQLite جاهزة.</td></tr>
+<tr><td><code>excel2db profile FILE</code></td><td>يعرض كل عمود: نوعه، وعدد القيم المختلفة والفارغة، وأصغر وأكبر قيمة أو أكثر القيم تكراراً.</td></tr>
+<tr><td><code>excel2db --help</code></td><td>يعرض كل الأوامر والخيارات.</td></tr></table>
+<p class="note">إذا لم يتعرّف Windows على <code>excel2db</code>، اكتب <code>py -m excel2db</code> بدلاً منه.</p></section>
+
+<section><h2>الملفات وقواعد البيانات</h2>
+<p><b>المدخلات:</b> <code>.xlsx</code> و <code>.xlsm</code> و <code>.xls</code> و <code>.ods</code> و <code>.csv</code> و <code>.tsv</code>، أو مجلد فيه أكثر من ملف. ملف CSV يصبح جدولاً واحداً باسم الملف، وملفات CSV المحفوظة من Excel على Windows العربي تُقرأ بشكل صحيح.</p>
+<p><b>المخرجات:</b></p><div class="dbchips"><span class="dbchip">MySQL <code>-d mysql</code></span><span class="dbchip">MariaDB <code>-d mariadb</code></span><span class="dbchip">PostgreSQL <code>-d postgresql</code></span><span class="dbchip">SQL Server <code>-d mssql</code></span><span class="dbchip">Oracle <code>-d oracle</code></span><span class="dbchip">SQLite <code>-d sqlite</code></span></div></section>
+
+<section><h2>تجهيز ملف Excel</h2>
+<ol><li>كل ورقة جدول واحد، وأسماء الأعمدة في السطر الأول.</li>
+<li>كل جدول فيه عمود <code>id</code> قيمه لا تتكرر.</li>
+<li>عمود الربط باسم الجدول الذي يشير إليه مع <code>_id</code>: العمود <code>customer_id</code> يشير إلى <code>customers</code>.</li></ol>
+<p>المكتبة تتعامل وحدها مع الصفوف الفارغة، والمسافات أو العربي في أسماء الأعمدة، والتواريخ المكتوبة كنص، والأرقام التي صارت <code>1.0</code>، والكلمات المحجوزة مثل <code>order</code>.</p></section>
+
+<section><h2>كيف تكتشف المكتبة العلاقات</h2>
+<table class="doc-table"><tr><th>القاعدة</th><th>المعنى</th></tr>
+<tr><td>Primary Key</td><td>عمود قيمه لا تتكرر ولا فراغ فيه، مع تفضيل العمود <code>id</code> والأرقام الصحيحة.</td></tr>
+<tr><td>Foreign Key</td><td>عمود ينتهي بـ <code>_id</code> وكل قيمه موجودة في Primary Key لجدول آخر.</td></tr>
+<tr><td>one-to-many / one-to-one</td><td>القيم المكررة تعني one-to-many، والقيم غير المكررة تعني one-to-one.</td></tr>
+<tr><td>many-to-many</td><td>جدول بلا <code>id</code> مفتاحه عمودان من نوع Foreign Key، مثل <code>order_items</code>.</td></tr></table>
+<p>قيمة واحدة بلا مقابل في الجدول الآخر تكفي لتُلغي المكتبة العلاقة، ولهذا يمكن مراجعة الخطة وتعديلها.</p></section>
+
+<section><h2>الاستخدام من داخل Python</h2><pre>import excel2db
+
+tables = excel2db.load_file("shop.xlsx")      # .xlsx, .ods, .csv or a folder
+plan = excel2db.build_plan(tables)            # keys, types, relationships
+print(excel2db.check_plan(plan, tables))      # [] means no problems
+sql = excel2db.to_sql(tables, "postgresql", plan)
+excel2db.to_sqlite(tables, "shop.db", plan)</pre></section>
+
+<section><h2>هذا الموقع</h2>
+<p>الموقع مبني باستخدام ASP.NET Core وBlazor WebAssembly. قراءة الملف وتحليله يعملان بلغة C# داخل متصفحك، ولا يُرفع الملف إلى الخادم. يتبع الموقع ومكتبة Python طريقة العمل نفسها، لكن لتطبيق المتصفح تنفيذ مستقل بلغة C#.</p>
+<p><a class="btn dark" href="./">افتح الأداة</a></p></section>
+</div>
+  </main>
+</div>
+<footer class="foot"><span class="t-en">Made by Nawal Alrfoo</span><span class="t-ar">تصميم وتطوير نوال الرفوع</span> · <a href="https://nawal.pro" target="_blank" rel="noopener">nawal.pro</a></footer>
+<script>
+(() => {
+  const set = (lang) => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    try { localStorage.setItem("excel2db-lang", lang); } catch (e) {}
+  };
+  let saved = "en";
+  try { saved = localStorage.getItem("excel2db-lang") || "en"; } catch (e) {}
+  set(saved === "ar" ? "ar" : "en");
+  document.getElementById("langBtn").addEventListener("click", () => set(document.documentElement.lang === "ar" ? "en" : "ar"));
+})();
+</script>
+</body>
+</html>

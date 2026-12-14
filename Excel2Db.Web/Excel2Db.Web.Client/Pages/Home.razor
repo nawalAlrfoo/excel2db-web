@@ -1,0 +1,196 @@
+@page "/"
+@using Excel2Db.Web.Client.Core
+@using System.Text.Json
+@inject HttpClient Http
+@inject IJSRuntime JS
+<PageTitle>excel2db — Excel to database</PageTitle>
+
+<div class="frame" lang="@_lang" dir="@(_lang == "ar" ? "rtl" : "ltr")">
+    <aside class="side">
+        <div class="logo">excel<span>2</span>db</div>
+        <p class="side-title">@T("General", "عام")</p>
+        <nav aria-label="@T("Main navigation", "التنقل الرئيسي")">
+            <a href="#top" class="active">@T("Overview", "نظرة عامة")</a>
+            <a href="#tables">@T("Tables", "الجداول")</a>
+            <a href="#diagram">@T("Diagram", "المخطط")</a>
+            <a href="#relations">@T("Relationships", "العلاقات")</a>
+            <a href="#export">@T("Export", "التصدير")</a>
+        </nav>
+        <p class="side-title">@T("Tools", "أدوات")</p>
+        <nav>
+            <a href="docs.html">@T("Docs & commands", "الشرح والأوامر")</a>
+            <a href="https://github.com/nawalAlrfoo/excel2db" target="_blank" rel="noopener">GitHub</a>
+            <button type="button" @onclick="ToggleLanguage">@(_lang == "en" ? "العربية" : "English")</button>
+        </nav>
+        <div class="side-foot">@T("Your file stays in your browser. Nothing is uploaded.", "ملفك يبقى في متصفحك ولا يُرفع لأي مكان.")</div>
+    </aside>
+
+    <main class="main" id="top">
+        <div class="topbar">
+            <ol class="steps"><li class="on"><span>1</span><b>@T("Open a file", "افتح ملفًا")</b></li><li class="@(_result is null ? "" : "done")"><span>2</span><b>@T("Review", "راجع")</b></li><li class="@(_result is null ? "" : "done")"><span>3</span><b>@T("Export", "صدّر")</b></li></ol>
+            <div class="engine @( _busy ? "" : _result is null && _error is not null ? "err" : "ready")" role="status" aria-live="polite">@(_busy ? T("Analyzing…", "جارٍ التحليل…") : _error ?? T("Ready", "جاهز"))</div>
+        </div>
+
+        @if (_result is null)
+        {
+            <section id="welcome">
+                <h1>@T("Turn your Excel file into a database", "حوّل ملف Excel إلى قاعدة بيانات")</h1>
+                <p class="lead">@T("Every sheet becomes a table. excel2db finds likely primary keys and relationships, then writes SQL for you.", "كل ورقة تصبح جدولًا. يكتشف الموقع المفاتيح والعلاقات المحتملة ثم يكتب SQL جاهزًا.")</p>
+                <label class="dropzone" id="drop">
+                    <InputFile class="file-input" OnChange="OnFileSelected" accept=".xlsx,.xlsm,.xls,.ods,.csv,.tsv,.txt" disabled="@_busy" />
+                    <span class="dz-icon">⇧</span><span class="dz-title">@T("Drop an Excel or CSV file here", "اسحب ملف Excel أو CSV إلى هنا")</span>
+                    <span class="dz-sub">@T("or click to choose · .xlsx .xls .ods .csv", "أو اضغط لاختياره · .xlsx .xls .ods .csv")</span>
+                    <span class="dz-btn">@T("Choose a file", "اختر ملفًا")</span>
+                </label>
+                <h2 class="samples-title">@T("Or try an example", "أو جرّب مثالًا جاهزًا")</h2>
+                <div class="sample-grid">
+                    @foreach (var sample in Samples)
+                    {
+                        <button type="button" class="sample @sample.Color" disabled="@_busy" @onclick="() => OpenSample(sample.File)"><b>@T(sample.En, sample.Ar)</b><span>@T(sample.DescriptionEn, sample.DescriptionAr)</span><em>@sample.Tag</em></button>
+                    }
+                </div>
+                @if (_error is not null) { <p class="problems bad" role="alert">@_error</p> }
+                <div class="how"><div><span class="n">1</span><b>@T("Open", "افتح")</b><p>@T("Each sheet becomes a table. Empty rows and dates are cleaned.", "كل ورقة تصبح جدولًا، وتُنظَّف الصفوف الفارغة والتواريخ.")</p></div><div><span class="n">2</span><b>@T("Review", "راجع")</b><p>@T("Review the suggested keys and relationships before exporting.", "راجع المفاتيح والعلاقات المقترحة قبل التصدير.")</p></div><div><span class="n">3</span><b>@T("Export", "صدّر")</b><p>@T("Download SQL for six database systems.", "نزّل SQL لستة أنظمة قواعد بيانات.")</p></div></div>
+            </section>
+        }
+        else
+        {
+            <section id="workspace">
+                <div class="file-bar"><div class="file-name"><b>@_fileName</b></div><button type="button" class="btn ghost" @onclick="Reset">@T("Open another file", "افتح ملفًا آخر")</button></div>
+                <p class="lead">@_result.Data.Tables.Count @T("table(s)", "جدولًا")، @_result.Plan.Relationships.Count @T("relationship(s)", "علاقة")، @_result.Data.Tables.Sum(t => t.Count) @T("rows", "صفًا"). @T("Review suggestions before exporting.", "راجع المقترحات قبل التصدير.")</p>
+                @if (_error is not null) { <p class="problems bad" role="alert">@_error</p> }
+                <div class="stats"><div class="card yellow"><h3>@T("Tables", "الجداول")</h3><p class="big">@_result.Data.Tables.Count</p><p class="sub">@_result.Plan.Tables.Values.Count(t => t.PrimaryKey.Count > 0) @T("with a Primary Key", "لها مفتاح رئيسي")</p></div><div class="card pink"><h3>@T("Relationships", "العلاقات")</h3><p class="big">@_result.Plan.Relationships.Count</p><p class="sub">@ManyToMany().Count @T("many-to-many", "علاقة متعدد لمتعدد")</p></div><div class="card green"><h3>@T("Rows", "الصفوف")</h3><p class="big">@_result.Data.Tables.Sum(t => t.Count)</p></div><div class="card blue @(_result.Problems.Count > 0 ? "bad" : "")"><h3>@T("Check", "الفحص")</h3><p class="big">@(_result.Problems.Count == 0 ? T("OK", "سليم") : _result.Problems.Count)</p></div></div>
+
+                <div class="two" id="tables">
+                    <div><div class="sec-head"><h2>@T("Tables", "الجداول")</h2></div><ul class="tlist">
+                        @foreach (var table in _result.Data.Tables)
+                        {
+                            var pk = _result.Plan.Tables[table.Name].PrimaryKey;
+                            <li><button type="button" class="@(_selected == table.Name ? "on" : "")" aria-pressed="@(_selected == table.Name)" @onclick="() => _selected = table.Name"><span class="tbadge">@table.Name[..Math.Min(2, table.Name.Length)].ToUpperInvariant()</span><span><span class="tname">@table.Name</span><br /><span class="tmeta">@(pk.Count > 0 ? $"PK: {string.Join(", ", pk)}" : T("No primary key", "بلا مفتاح رئيسي"))</span></span><span class="tcount">@table.Count</span></button></li>
+                        }
+                    </ul></div>
+                    @if (SelectedTable is { } selected)
+                    {
+                        <div><div class="sec-head"><h2>@T("Table details", "تفاصيل الجدول")</h2></div><div class="details">
+                            <div class="dhead"><b>@selected.Name</b><span>@selected.Count @T("rows", "صفًا") · @selected.Columns.Count @T("columns", "أعمدة")</span></div>
+                            <div class="table-scroll"><table class="cols"><thead><tr><th>@T("Column", "العمود")</th><th>@T("Type", "النوع")</th><th>@T("Primary key", "مفتاح رئيسي")</th><th>@T("Foreign key", "مفتاح خارجي")</th></tr></thead><tbody>
+                                @foreach (var col in selected.Columns)
+                                {
+                                    var colName = col; var foreign = _result.Plan.Relationships.FirstOrDefault(r => r.Table == selected.Name && r.Column == col);
+                                    <tr><td>@col</td><td><input class="sql-type" value="@_result.Plan.Tables[selected.Name].Columns[col]" aria-label="SQL type @col" @onchange="e => UpdateType(selected.Name, colName, Convert.ToString(e.Value) ?? string.Empty)" /></td><td><input type="checkbox" checked="@_result.Plan.Tables[selected.Name].PrimaryKey.Contains(col)" aria-label="Primary key @col" @onchange="e => ToggleKey(selected.Name, colName, e.Value is bool b && b)" /></td><td>@(foreign is null ? "" : $"→ {foreign.References}")</td></tr>
+                                }
+                            </tbody></table></div>
+                            <p class="prev-title">@T("First rows", "أول الصفوف")</p><div class="prev"><table><thead><tr>@foreach (var col in selected.Columns){<th>@col</th>}</tr></thead><tbody>@foreach(var row in selected.Rows.Take(8)){<tr>@foreach(var value in row){<td>@Display(value)</td>}</tr>}</tbody></table></div>
+                        </div></div>
+                    }
+                </div>
+
+                <div id="diagram"><div class="sec-head"><h2>@T("Diagram", "المخطط")</h2></div><div class="diagram"><div class="schema-cards">@foreach(var t in _result.Data.Tables){<button class="schema-card" @onclick="() => _selected = t.Name"><b>@t.Name</b><span>@string.Join(" · ", _result.Plan.Tables[t.Name].PrimaryKey.Select(k => "PK " + k))</span><span>@string.Join(" · ", _result.Plan.Relationships.Where(r => r.Table == t.Name).Select(r => $"FK {r.Column} → {r.References}"))</span></button>}</div></div></div>
+            </section>
+        }
+    </main>
+
+    <aside class="right">
+        @if (_result is null)
+        {
+            <section class="aside-card"><h3>@T("Private by design", "خصوصيتك محفوظة")</h3><p>@T("File reading and analysis run in your browser with .NET WebAssembly. Your file is never sent to the server.", "قراءة الملف وتحليله يعملان في متصفحك باستخدام .NET WebAssembly. لا يُرسل الملف إلى الخادم.")</p><a class="btn" href="docs.html">@T("Read the docs", "اقرأ الشرح")</a></section>
+        }
+        else
+        {
+            <section id="relations"><div class="sec-head"><h2>@T("Relationships", "العلاقات")</h2></div>
+                @if (_result.Problems.Count > 0){<div class="problems bad"><b>@T("Review these issues before exporting", "راجع هذه المشكلات قبل التصدير")</b><ul>@foreach(var problem in _result.Problems){<li>@problem</li>}</ul></div>}
+                <ul class="rlist">@foreach(var rel in _result.Plan.Relationships){<li class="rel"><div>@rel.Table.@rel.Column → @rel.References</div><select value="@rel.Kind" aria-label="Relationship kind" @onchange="e => UpdateRelationshipKind(rel, e)"><option value="one-to-many">one-to-many</option><option value="one-to-one">one-to-one</option></select><button type="button" class="x" aria-label="Remove relationship" @onclick="() => RemoveRelationship(rel)">×</button></li>}@foreach(var link in ManyToMany()){<li class="rel mm"><div>@link.Left ↔ @link.Right<br /><span>@T("many-to-many via", "متعدد لمتعدد عبر") @link.Via</span></div></li>}</ul>
+                <details class="add"><summary>@T("Add a relationship", "إضافة علاقة")</summary><div class="add-fields"><label>@T("Column", "العمود")<select @bind="_newFrom"><option value="">@T("Choose a column", "اختر عمودًا")</option>@foreach(var t in _result.Data.Tables){@foreach(var c in t.Columns){<option value="@($"{t.Name}.{c}")">@t.Name.@c</option>}}</select></label><label>@T("Points to", "يشير إلى")<select @bind="_newTo"><option value="">@T("Choose a key", "اختر مفتاحًا")</option>@foreach(var t in _result.Data.Tables){@foreach(var k in _result.Plan.Tables[t.Name].PrimaryKey){<option value="@($"{t.Name}.{k}")">@t.Name.@k</option>}}</select></label><button type="button" class="btn dark" disabled="@(string.IsNullOrWhiteSpace(_newFrom) || string.IsNullOrWhiteSpace(_newTo))" @onclick="AddRelationship">@T("Add", "أضف")</button></div></details>
+            </section>
+            <section class="export" id="export"><div class="sec-head"><h2>@T("Export", "التصدير")</h2></div><p class="label">@T("Database", "قاعدة البيانات")</p>
+                <div class="pills" role="radiogroup">@foreach(var d in SqlGenerator.Dialects){<button type="button" role="radio" aria-checked="@(_dialect == d)" class="pill @(_dialect == d ? "on" : "")" @onclick="() => { _dialect = d; Refresh(); }">@DialectLabel(d)</button>}</div>
+                <button type="button" class="btn dark wide" disabled="@(_result.Problems.Count > 0)" @onclick="DownloadSql">@T("Download .sql", "تنزيل .sql")</button>
+                <div class="btn-row"><button type="button" class="btn" disabled="@(_result.Problems.Count > 0)" @onclick="DownloadSqlite">SQLite .db</button><button type="button" class="btn" disabled="@(_result.Problems.Count > 0)" @onclick="DownloadPlan">@T("Plan .json", "الخطة .json")</button><button type="button" class="btn" disabled="@(_result.Problems.Count > 0)" @onclick="CopySql">@T("Copy SQL", "نسخ SQL")</button></div>
+                <details class="sql-wrap"><summary>@T("Show the SQL", "اعرض SQL")</summary><pre class="sql">@_sql</pre></details>
+            </section>
+        }
+    </aside>
+</div>
+<footer class="foot">Made by Nawal Alrfoo · <a href="https://nawal.pro" target="_blank" rel="noopener">nawal.pro</a></footer>
+
+@code {
+    private sealed record Sample(string File, string Color, string En, string Ar, string DescriptionEn, string DescriptionAr, string Tag);
+    private static readonly Sample[] Samples = [
+        new("university.xlsx", "yellow", "University", "جامعة", "students, courses, enrollments", "طلاب، مواد، تسجيل", "many-to-many"),
+        new("store.xlsx", "pink", "Store", "متجر", "products, orders, order items", "منتجات، طلبات، عناصر الطلب", "many-to-many"),
+        new("library.xlsx", "green", "Library", "مكتبة", "books, authors, members, loans", "كتب، مؤلفون، أعضاء، إعارات", "one-to-many"),
+        new("clinic.xlsx", "blue", "Clinic", "عيادة", "doctors, patients, appointments", "أطباء، مرضى، مواعيد", "one-to-many"),
+        new("employees.csv", "beige", "Employees", "موظفون", "one CSV file, one table", "ملف CSV واحد، جدول واحد", "CSV")];
+    private AnalysisResult? _result;
+    private string _lang = "en", _dialect = "mysql", _fileName = "", _selected = "", _newFrom = "", _newTo = "", _sql = "";
+    private string? _error;
+    private bool _busy;
+    private WorkbookTable? SelectedTable => _result?.Data.Tables.FirstOrDefault(t => t.Name == _selected);
+    private List<(string Left, string Right, string Via)> ManyToMany() => _result is null ? [] : _result.Plan.Tables
+        .Where(x => x.Value.PrimaryKey.Count == 2)
+        .Select(x => (Via: x.Key, Refs: _result.Plan.Relationships.Where(r => r.Table == x.Key && x.Value.PrimaryKey.Contains(r.Column)).Select(r => r.References.Split('.', 2)[0]).ToList()))
+        .Where(x => x.Refs.Count == 2)
+        .Select(x => (x.Refs[0], x.Refs[1], x.Via)).ToList();
+    private string T(string en, string ar) => _lang == "ar" ? ar : en;
+    private string DialectLabel(string d) => d switch { "mysql" => "MySQL", "mariadb" => "MariaDB", "postgresql" => "PostgreSQL", "mssql" => "SQL Server", "oracle" => "Oracle", _ => "SQLite" };
+    private static string Display(object? value) => value switch { null => "", DateTime d => d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), _ => Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? "" };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) { try { _lang = await JS.InvokeAsync<string>("excel2db.getLanguage") == "ar" ? "ar" : "en"; await JS.InvokeVoidAsync("excel2db.setLanguage", _lang); StateHasChanged(); } catch (JSException) { } }
+    }
+
+    private async Task ToggleLanguage() { _lang = _lang == "en" ? "ar" : "en"; await JS.InvokeVoidAsync("excel2db.setLanguage", _lang); }
+    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    {
+        if (_busy) return;
+        var file = e.File;
+        if (file is null) return;
+        if (file.Size > WorkbookReader.MaxFileBytes) { _result = null; _error = T("Files must be 25 MB or smaller.", "يجب ألا يتجاوز حجم الملف 25 ميغابايت."); return; }
+        await Open(file.Name, async () => { await using var stream = file.OpenReadStream(WorkbookReader.MaxFileBytes); using var memory = new MemoryStream(); await stream.CopyToAsync(memory); return memory.ToArray(); });
+    }
+    private async Task OpenSample(string name) => await Open(name, async () => await Http.GetByteArrayAsync($"samples/{Uri.EscapeDataString(name)}"));
+    private async Task Open(string name, Func<Task<byte[]>> read)
+    {
+        if (_busy) return;
+        _result = null; _sql = ""; _fileName = name; _error = null; _busy = true;
+        try { var bytes = await read(); var data = WorkbookReader.Read(name, bytes); _result = new AnalysisResult(data, Analyzer.BuildPlan(data)); _selected = data.Tables.FirstOrDefault()?.Name ?? ""; Refresh(); }
+        catch (Exception ex) { _error = ex is InvalidDataException ? ex.Message : T("Could not read this file. Check that it is a supported, unprotected spreadsheet.", "تعذرت قراءة الملف. تحقق من أنه ملف مدعوم وغير محمي بكلمة مرور."); }
+        finally { _busy = false; }
+    }
+    private void Reset() { _result = null; _sql = ""; _fileName = ""; _error = null; _selected = ""; }
+    private void Refresh() { if (_result is not null) { _result.Problems = Analyzer.Check(_result.Data, _result.Plan); _sql = _result.Problems.Count == 0 ? SqlGenerator.Generate(_result.Data, _result.Plan, _dialect) : ""; } }
+    private void ToggleKey(string table, string column, bool on)
+    {
+        if (_result is null) return;
+        var key = _result.Plan.Tables[table].PrimaryKey;
+        if (on) { if (!key.Contains(column)) key.Add(column); }
+        else key.Remove(column);
+        Refresh();
+    }
+    private void UpdateType(string table, string column, string value) { if (_result is null) return; _result.Plan.Tables[table].Columns[column] = value.Trim(); Refresh(); }
+    private void RemoveRelationship(Relationship relationship) { _result?.Plan.Relationships.Remove(relationship); Refresh(); }
+    private void UpdateRelationshipKind(Relationship relationship, ChangeEventArgs e) { relationship.Kind = Convert.ToString(e.Value) ?? "one-to-many"; Refresh(); }
+    private void AddRelationship()
+    {
+        if (_result is null || string.IsNullOrWhiteSpace(_newFrom) || string.IsNullOrWhiteSpace(_newTo)) return;
+        var from = _newFrom.Split('.', 2); if (from.Length != 2 || _newTo.StartsWith(from[0] + ".", StringComparison.Ordinal)) return;
+        var previous = _result.Plan.Relationships.FirstOrDefault(r => r.Table == from[0] && r.Column == from[1]);
+        if (previous is not null) _result.Plan.Relationships.Remove(previous);
+        _result.Plan.Relationships.Add(new Relationship { Table = from[0], Column = from[1], References = _newTo }); Refresh();
+    }
+    private async Task DownloadSql() => await JS.InvokeVoidAsync("excel2db.download", SafeBase() + "." + _dialect + ".sql", _sql, "text/plain;charset=utf-8");
+    private async Task DownloadSqlite()
+    {
+        if (_result is null || _result.Problems.Count > 0) return;
+        try { await JS.InvokeVoidAsync("excel2db.downloadSqlite", SafeBase() + ".db", SqlGenerator.Generate(_result.Data, _result.Plan, "sqlite")); }
+        catch (JSException) { _error = T("The SQLite database could not be created in this browser.", "تعذّر إنشاء قاعدة SQLite في هذا المتصفح."); }
+    }
+    private async Task DownloadPlan() => await JS.InvokeVoidAsync("excel2db.download", SafeBase() + ".plan.json", JsonSerializer.Serialize(_result?.Plan, new JsonSerializerOptions { WriteIndented = true }), "application/json");
+    private async Task CopySql()
+    {
+        try { await JS.InvokeVoidAsync("navigator.clipboard.writeText", _sql); }
+        catch (JSException) { _error = T("Copying was blocked by the browser. Use Download .sql instead.", "منع المتصفح النسخ. استخدم تنزيل .sql بدلًا منه."); }
+    }
+    private string SafeBase() => Path.GetFileNameWithoutExtension(_fileName).Replace(' ', '_');
+}
