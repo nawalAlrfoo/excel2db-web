@@ -16,6 +16,35 @@ window.excel2db = {
         anchor.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
+    // small messages in the corner; they go away by themselves
+    toast: (text, kind) => {
+        let stack = document.getElementById("toasts");
+        if (!stack) {
+            stack = document.createElement("div");
+            stack.id = "toasts";
+            stack.className = "toasts";
+            stack.setAttribute("role", "status");
+            stack.setAttribute("aria-live", "polite");
+            document.body.appendChild(stack);
+        }
+        const item = document.createElement("div");
+        item.className = "toast " + (kind || "ok");
+        item.textContent = text;
+        stack.appendChild(item);
+        while (stack.children.length > 3) stack.firstElementChild.remove();
+        setTimeout(() => { item.classList.add("out"); setTimeout(() => item.remove(), 300); }, 3200);
+    },
+    // moves focus into a dialog; Escape presses its cancel button
+    focus: id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.focus();
+        const onKey = e => {
+            if (!document.getElementById(id)) { removeEventListener("keydown", onKey); return; }
+            if (e.key === "Escape") { removeEventListener("keydown", onKey); document.getElementById(id).click(); }
+        };
+        addEventListener("keydown", onKey);
+    },
     downloadSqlite: async (name, sql) => {
         const SQL = await initSqlJs();
         const db = new SQL.Database();
@@ -37,36 +66,43 @@ window.excel2db = {
     }
 };
 
-// Highlights the sidebar link of the section in view, and tells the step bar when Export is reached.
+// Highlights the sidebar link of the section in view, and tells the page when Export is reached.
+// The current section is the last one whose top has passed a line just under the (sticky) header.
 window.excel2dbSpy = (() => {
-    let observer = null, watched = "";
-    const visible = new Map();
-    function update() {
-        let best = null;
-        for (const [id, ratio] of visible) if (ratio > 0 && (!best || ratio > visible.get(best))) best = id;
-        if (!best) return;
-        document.querySelectorAll("[data-spy]").forEach(a => {
-            const on = a.dataset.spy === best;
-            a.classList.toggle("active", on);
-            if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
-        });
-        const steps = document.querySelector(".steps");
-        if (steps) steps.dataset.at = best === "export" ? "export" : "review";
+    let wired = false, frame = 0, current = "";
+    function headerHeight() {
+        const side = document.querySelector(".side");
+        return side && getComputedStyle(side).position === "sticky" && side.getBoundingClientRect().width > innerWidth * 0.8
+            ? side.getBoundingClientRect().height : 0;
     }
+    function update() {
+        frame = 0;
+        const sections = [...document.querySelectorAll("[data-section]")];
+        let at = "";
+        if (sections.length) {
+            const line = headerHeight() + innerHeight * 0.3;
+            at = sections[0].id;
+            for (const s of sections) if (s.getBoundingClientRect().top <= line) at = s.id;
+            // at the very bottom the last section is the current one, even if it is short
+            if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) at = sections[sections.length - 1].id;
+        }
+        document.documentElement.dataset.at = at;
+        if (at === current) return;
+        current = at;
+        document.querySelectorAll("[data-spy]").forEach(a => {
+            if (a.dataset.spy === at) {
+                a.setAttribute("aria-current", "true");
+                const nav = a.parentElement;           // keep the link visible in the mobile top bar
+                if (nav && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: a.offsetLeft - nav.clientWidth / 2 + a.offsetWidth / 2 });
+            } else a.removeAttribute("aria-current");
+        });
+    }
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
     return {
         watch: () => {
-            const sections = [...document.querySelectorAll("[data-section]")];
-            const key = sections.map(s => s.id).join("|");
-            if (key === watched) return;
-            watched = key;
-            observer?.disconnect();
-            visible.clear();
-            if (!sections.length) return;
-            observer = new IntersectionObserver(entries => {
-                for (const e of entries) visible.set(e.target.id, e.isIntersecting ? e.intersectionRatio : 0);
-                update();
-            }, { rootMargin: "-20% 0px -55% 0px", threshold: [0, 0.1, 0.25, 0.5, 0.75, 1] });
-            sections.forEach(s => observer.observe(s));
+            if (!wired) { wired = true; addEventListener("scroll", schedule, { passive: true }); addEventListener("resize", schedule); }
+            current = "";                              // a re-render may have replaced the links: mark them again
+            schedule();
         }
     };
 })();

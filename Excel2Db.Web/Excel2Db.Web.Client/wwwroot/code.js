@@ -85,7 +85,7 @@
       </div>
       ${empty || `<div class="code-body" tabindex="0" aria-label="${esc(L.code)}"><pre class="gutter" aria-hidden="true">${nums}</pre><pre class="code"><code>${code}</code></pre></div>`}
       ${more}
-      <p class="code-note" role="status" aria-live="polite"></p>`;
+      <p class="code-note"></p>`;
     if (!el.dataset.wired) {
       el.dataset.wired = "1";
       el.addEventListener("click", (e) => onClick(el, e));
@@ -112,12 +112,12 @@
     const v = views[el.id];
     const b = e.target.closest("button");
     if (!b || !v) return;
-    const note = (msg) => { const n = el.querySelector(".code-note"); if (n) n.textContent = msg; };
+    const note = (msg, kind) => window.excel2db.toast ? window.excel2db.toast(msg, kind) : (el.querySelector(".code-note").textContent = msg);
     if (b.dataset.tab) select(el, b.dataset.tab, false);
     else if (b.dataset.act === "more") { v.full = true; draw(el, v); }
     else if (b.dataset.act === "copy") {
       try { await navigator.clipboard.writeText(text(v)); note(v.options.labels.copied); }
-      catch { note(v.options.labels.copyBlocked); }
+      catch { note(v.options.labels.copyBlocked, "info"); }
     } else if (b.dataset.act === "download") {
       const suffix = v.tab === "all" ? "" : "." + v.tab;
       window.excel2db.download(`${v.options.fileBase}${suffix}.${v.options.dialect}.sql`, text(v), "text/plain;charset=utf-8");

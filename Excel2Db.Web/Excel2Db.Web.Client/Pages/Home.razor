@@ -28,16 +28,16 @@
     <main class="main">
         <div class="topbar">
             <ol class="steps" aria-label="@T("Steps", "الخطوات")">
-                <li class="@(_result is null ? "on" : "done")" aria-current="@(_result is null ? "step" : null)"><span>@(_result is null ? "1" : "✓")</span><b>@T("Open a file", "افتح ملفًا")</b></li>
-                <li class="@(_result is null ? "" : "on review")"><span>2</span><b>@T("Review", "راجع")</b></li>
-                <li class="@(_result is null ? "" : "export")"><span>3</span><b>@T("Export", "صدّر")</b></li>
+                <li class="@(_result is null ? "on" : "done")" aria-current="@(_result is null ? "step" : null)"><span class="dot">@if (_result is null) { <text>1</text> } else { <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17 19 7" /></svg> }</span><b>@T("Open a file", "افتح ملفًا")</b></li>
+                <li class="@(_result is null ? "" : "on review")"><span class="dot">2</span><b>@T("Review", "راجع")</b></li>
+                <li class="@(_result is null ? "" : "export")"><span class="dot">3</span><b>@T("Export", "صدّر")</b></li>
             </ol>
-            <div class="engine @(_busy ? "busy" : "ready")" role="status" aria-live="polite"><span class="dot"></span>@(_busy ? T("Analyzing…", "جارٍ التحليل…") : T("Ready", "جاهز"))</div>
+            <div class="engine @(_busy ? "busy" : _result is null ? "ready" : "hide")" role="status" aria-live="polite"><span class="dot"></span>@(_busy ? T("Analyzing…", "جارٍ التحليل…") : _result is null ? T("Ready for a file", "جاهز لاستقبال ملف") : T("Analysis done", "اكتمل التحليل"))</div>
         </div>
 
         @if (_error is not null)
         {
-            <div class="alert" role="alert"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></svg><p>@_error</p><button type="button" class="x" aria-label="@T("Dismiss", "إغلاق")" @onclick="() => _error = null">×</button></div>
+            <div class="alert danger" role="alert"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></svg><p>@_error</p><button type="button" class="x" data-tip="@T("Dismiss", "إغلاق")" aria-label="@T("Dismiss", "إغلاق")" @onclick="() => _error = null"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
         }
 
         @if (_result is null)
@@ -50,8 +50,19 @@
                     <span class="dz-icon" aria-hidden="true"><svg class="i big" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5" /><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" /></svg></span>
                     <span class="dz-title">@(_busy ? T("Reading your file…", "جارٍ قراءة الملف…") : T("Drop an Excel or CSV file here", "اسحب ملف Excel أو CSV إلى هنا"))</span>
                     <span class="dz-sub">@T("or click to choose · .xlsx .xls .ods .csv · up to 25 MB", "أو اضغط لاختياره · .xlsx .xls .ods .csv · حتى 25 ميغابايت")</span>
-                    <span class="dz-btn">@T("Choose a file", "اختر ملفًا")</span>
+                    @if (_busy)
+                    {
+                        <span class="progress indeterminate" role="progressbar" aria-label="@T("Analyzing", "جارٍ التحليل")"><span></span></span>
+                    }
+                    else
+                    {
+                        <span class="dz-btn">@T("Choose a file", "اختر ملفًا")</span>
+                    }
                 </label>
+                @if (_busy)
+                {
+                    <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+                }
                 <h2 class="samples-title">@T("Or try an example", "أو جرّب مثالًا جاهزًا")</h2>
                 <div class="sample-grid">
                     @foreach (var sample in Samples)
@@ -71,25 +82,14 @@
             <section id="overview" data-section>
                 <div class="file-bar">
                     <h1 class="file-name" dir="auto">@_fileName</h1>
-                    @if (_confirmReset)
-                    {
-                        <div class="confirm" role="group" aria-label="@T("Discard your changes?", "تجاهل التعديلات؟")">
-                            <span>@T("Your edits will be lost.", "ستضيع تعديلاتك.")</span>
-                            <button type="button" class="btn small danger" @onclick="Reset">@T("Discard and open", "تجاهل وافتح")</button>
-                            <button type="button" class="btn small ghost" @onclick="() => _confirmReset = false">@T("Cancel", "إلغاء")</button>
-                        </div>
-                    }
-                    else
-                    {
-                        <button type="button" class="btn ghost" @onclick="AskReset">@T("Open another file", "افتح ملفًا آخر")</button>
-                    }
+                    <button type="button" class="btn ghost" @onclick="AskReset">@T("Open another file", "افتح ملفًا آخر")</button>
                 </div>
                 <p class="lead">@Summary()</p>
                 <div class="stats">
-                    <div class="card"><h3>@T("Tables", "الجداول")</h3><p class="big">@_result.Data.Tables.Count</p><p class="sub">@(T($"{KeyedTables} with a Primary Key", $"{KeyedTables} منها لها مفتاح رئيسي"))</p></div>
-                    <div class="card"><h3>@T("Relationships", "العلاقات")</h3><p class="big">@_result.Plan.Relationships.Count</p><p class="sub">@(T($"{ManyToMany().Count} many-to-many", $"{ManyToMany().Count} متعدد لمتعدد"))</p></div>
-                    <div class="card"><h3>@T("Rows", "الصفوف")</h3><p class="big">@N(_result.Data.Tables.Sum(t => t.Count))</p><p class="sub">@T("across all tables", "في كل الجداول")</p></div>
-                    <a class="card check @(_result.Problems.Count > 0 ? "bad" : "ok")" href="@(_result.Problems.Count > 0 ? "#relations" : "#export")"><h3>@T("Check", "الفحص")</h3><p class="big">@(_result.Problems.Count == 0 ? T("Ready", "جاهز") : _result.Problems.Count.ToString(CultureInfo.InvariantCulture))</p><p class="sub">@(_result.Problems.Count == 0 ? T("SQL can be exported", "يمكن تصدير SQL") : T("problems to fix", "مشكلات يجب حلها"))</p></a>
+                    <a class="card c-tables" href="#tables"><h3>@T("Tables", "الجداول")</h3><p class="big">@_result.Data.Tables.Count</p><p class="sub">@(T($"{KeyedTables} with a Primary Key", $"{KeyedTables} منها لها مفتاح رئيسي"))</p></a>
+                    <a class="card c-rels" href="#relations"><h3>@T("Relationships", "العلاقات")</h3><p class="big">@_result.Plan.Relationships.Count</p><p class="sub">@(T($"{ManyToMany().Count} many-to-many", $"{ManyToMany().Count} متعدد لمتعدد"))</p></a>
+                    <a class="card c-rows" href="#tables"><h3>@T("Rows", "الصفوف")</h3><p class="big">@N(_result.Data.Tables.Sum(t => t.Count))</p><p class="sub">@T("across all tables", "في كل الجداول")</p></a>
+                    <a class="card check @(_result.Problems.Count > 0 ? "bad" : "ok")" href="@(_result.Problems.Count > 0 ? "#problems" : "#export")"><h3>@T("Problems", "المشكلات")</h3><p class="big">@(_result.Problems.Count == 0 ? T("None", "لا يوجد") : _result.Problems.Count.ToString(CultureInfo.InvariantCulture))</p><p class="sub">@(_result.Problems.Count == 0 ? T("SQL is ready to export →", "SQL جاهز للتصدير ←") : T("fix them before exporting →", "أصلحها قبل التصدير ←"))</p></a>
                 </div>
             </section>
 
@@ -145,8 +145,11 @@
                         <button type="button" role="radio" aria-checked="@(_diagramStyle == style.Id)" class="@(_diagramStyle == style.Id ? "on" : "")" @onclick="() => _diagramStyle = style.Id">@T(style.En, style.Ar)</button>
                     }
                 </div>
-                <p class="hint diagram-hint">@DiagramHint()</p>
-                <div class="diagram" id="erd"></div>
+                <div class="diagram-bar">
+                    <p class="hint">@DiagramHint()</p>
+                    <button type="button" class="switch" role="switch" aria-checked="@(_diagramFit ? "true" : "false")" @onclick="() => _diagramFit = !_diagramFit"><span class="track"><span class="knob"></span></span>@T("Fit to width", "ملاءمة للعرض")</button>
+                </div>
+                <div class="diagram @(_diagramFit ? "fit" : "")" id="erd"></div>
                 <div class="tools">
                     <span class="label">@T("Download", "تنزيل")</span>
                     <button type="button" class="btn small" @onclick="DownloadDiagramSvg">SVG</button>
@@ -156,18 +159,22 @@
                     <button type="button" class="btn small" @onclick="CopyDbml">DBML</button>
                     <button type="button" class="btn small" @onclick="CopyPlantUml">PlantUML</button>
                 </div>
-                @if (_diagramNote is not null) { <p class="hint" role="status">@_diagramNote</p> }
             </section>
 
             <section id="relations" data-section>
                 <div class="sec-head"><h2>@T("Relationships", "العلاقات")</h2><span class="hint">@T("Each Foreign Key and the key it points to. Change the kind or remove a wrong one.", "كل مفتاح خارجي والمفتاح الذي يشير إليه. غيّر النوع أو احذف الخاطئ.")</span></div>
                 @if (_result.Problems.Count > 0)
                 {
-                    <div class="problems" id="problems"><b>@T("Fix these before exporting", "أصلح هذه قبل التصدير")</b><ul>@foreach (var problem in _result.Problems){<li dir="auto">@problem</li>}</ul></div>
+                    <div class="alert danger problems" id="problems" role="alert"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></svg><div><b>@T("Fix these before exporting", "أصلح هذه قبل التصدير")</b><ul>@foreach (var problem in _result.Problems){<li dir="auto">@problem</li>}</ul></div></div>
                 }
                 @if (_result.Plan.Relationships.Count == 0)
                 {
-                    <p class="empty">@T("No relationships found. Add one below if two tables are linked.", "لم يتم العثور على علاقات. أضف علاقة بالأسفل إذا كان هناك جدولان مرتبطان.")</p>
+                    <div class="empty-state">
+                        <span class="empty-icon" aria-hidden="true"><svg class="i big" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg></span>
+                        <b>@T("No relationships found", "لم يتم العثور على علاقات")</b>
+                        <p>@T("If two tables are linked, add the link yourself.", "إذا كان هناك جدولان مرتبطان، أضف الربط بنفسك.")</p>
+                        @if (!_addOpen) { <button type="button" class="btn dark small" @onclick="() => _addOpen = true">@T("Add a relationship", "أضف علاقة")</button> }
+                    </div>
                 }
                 else
                 {
@@ -182,7 +189,7 @@
                                         <option value="one-to-one">@T("one-to-one", "واحد لواحد")</option>
                                     </select>
                                 </label>
-                                <button type="button" class="x" aria-label="@(T($"Remove {rel.Table}.{rel.Column}", $"احذف {rel.Table}.{rel.Column}"))" @onclick="() => RemoveRelationship(rel)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+                                <button type="button" class="x" data-tip="@T("Remove", "حذف")" aria-label="@(T($"Remove {rel.Table}.{rel.Column}", $"احذف {rel.Table}.{rel.Column}"))" @onclick="() => RemoveRelationship(rel)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
                             </li>
                         }
                     </ul>
@@ -197,36 +204,59 @@
                         }
                     </ul>
                 }
-                <details class="add">
-                    <summary>@T("+ Add a relationship", "+ إضافة علاقة")</summary>
+                @if (!_addOpen && _result.Plan.Relationships.Count > 0)
+                {
+                    <button type="button" class="btn ghost small add-open" @onclick="() => _addOpen = true">@T("+ Add a relationship", "+ إضافة علاقة")</button>
+                }
+                @if (_addOpen)
+                {
+                <div class="add">
+                    <div class="add-head"><b>@T("Add a relationship", "إضافة علاقة")</b><button type="button" class="x" data-tip="@T("Close", "إغلاق")" aria-label="@T("Close", "إغلاق")" @onclick="() => _addOpen = false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
                     <div class="add-fields">
                         <label>@T("Foreign Key column", "عمود المفتاح الخارجي")<select dir="ltr" @bind="_newFrom"><option value="">@T("Choose a column", "اختر عمودًا")</option>@foreach(var t in _result.Data.Tables){@foreach(var c in t.Columns){<option value="@($"{t.Name}.{c}")">@t.Name.@c</option>}}</select></label>
                         <label>@T("Points to", "يشير إلى")<select dir="ltr" @bind="_newTo"><option value="">@T("Choose a key", "اختر مفتاحًا")</option>@foreach(var t in _result.Data.Tables){@foreach(var k in _result.Plan.Tables[t.Name].PrimaryKey){<option value="@($"{t.Name}.{k}")">@t.Name.@k</option>}}</select></label>
                         <button type="button" class="btn dark" disabled="@(string.IsNullOrWhiteSpace(_newFrom) || string.IsNullOrWhiteSpace(_newTo))" @onclick="AddRelationship">@T("Add", "أضف")</button>
                     </div>
-                </details>
+                </div>
+                }
             </section>
 
             <section id="export" data-section>
-                <div class="sec-head"><h2>@T("Export & SQL", "التصدير و SQL")</h2></div>
-                <p class="label" id="db-label">@T("Database", "قاعدة البيانات")</p>
-                <div class="seg dialects" role="radiogroup" aria-labelledby="db-label">@foreach(var d in SqlGenerator.Dialects){<button type="button" role="radio" aria-checked="@(_dialect == d)" class="@(_dialect == d ? "on" : "")" @onclick="() => { _dialect = d; Refresh(); }">@DialectLabel(d)</button>}</div>
-                <div class="export-actions">
-                    <button type="button" class="btn dark" disabled="@(_result.Problems.Count > 0)" @onclick="DownloadSql">@T("Download .sql", "تنزيل .sql")</button>
-                    <button type="button" class="btn" disabled="@(_result.Problems.Count > 0)" @onclick="DownloadSqlite">@T("SQLite database (.db)", "قاعدة SQLite (.db)")</button>
-                    <button type="button" class="btn" @onclick="DownloadPlan">@T("Plan (.json)", "الخطة (.json)")</button>
+                <div class="sec-head"><h2>@T("Export & SQL", "التصدير و SQL")</h2><span class="hint">@T("Pick your database. The SQL below changes with it.", "اختر قاعدة بياناتك، ويتغير SQL بالأسفل معها.")</span></div>
+                <div class="sql-panel">
+                    <div class="sql-head">
+                        <div class="seg dialects" role="radiogroup" aria-label="@T("Database", "قاعدة البيانات")">@foreach(var d in SqlGenerator.Dialects){<button type="button" role="radio" aria-checked="@(_dialect == d)" class="@(_dialect == d ? "on" : "")" @onclick="() => { _dialect = d; Refresh(); }">@DialectLabel(d)</button>}</div>
+                        <div class="export-actions">
+                            <button type="button" class="btn small" disabled="@(_result.Problems.Count > 0)" @onclick="DownloadSqlite">@T("SQLite file (.db)", "ملف SQLite (.db)")</button>
+                            <button type="button" class="btn small" @onclick="DownloadPlan">@T("Plan (.json)", "الخطة (.json)")</button>
+                        </div>
+                    </div>
+                    @if (_result.Problems.Count > 0)
+                    {
+                        <p class="blocked">@BlockedText() <a href="#problems">@T("See the problems", "اعرض المشكلات")</a></p>
+                    }
+                    else
+                    {
+                        <div class="codebox" id="sql-view"></div>
+                    }
                 </div>
-                @if (_result.Problems.Count > 0)
-                {
-                    <p class="blocked">@BlockedText() <a href="#problems">@T("See the problems", "اعرض المشكلات")</a></p>
-                }
-                else
-                {
-                    <div class="codebox" id="sql-view"></div>
-                }
             </section>
 
             <a class="jump-export" href="#export">@T("Export SQL", "صدّر SQL")</a>
+        }
+
+        @if (_confirmReset)
+        {
+            <div class="modal-back" @onclick="() => _confirmReset = false"></div>
+            <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="discard-title" aria-describedby="discard-text">
+                <span class="modal-icon" aria-hidden="true"><svg class="i big" viewBox="0 0 24 24"><path d="M12 3.5 22 20.5H2z" /><path d="M12 10v4.5M12 17.5v.01" /></svg></span>
+                <h2 id="discard-title">@T("Open another file?", "فتح ملف آخر؟")</h2>
+                <p id="discard-text">@T("Your changes to keys, types and relationships will be lost.", "ستضيع تعديلاتك على المفاتيح والأنواع والعلاقات.")</p>
+                <div class="modal-actions">
+                    <button type="button" class="btn ghost" id="modal-cancel" @onclick="() => _confirmReset = false">@T("Cancel", "إلغاء")</button>
+                    <button type="button" class="btn danger" @onclick="Reset">@T("Discard changes", "تجاهل التعديلات")</button>
+                </div>
+            </div>
         }
 
         <footer class="foot">@T("Made by", "صنعته") Nawal Alrfoo · <a href="https://nawal.pro" target="_blank" rel="noopener">nawal.pro</a> · <a href="https://github.com/nawalAlrfoo/excel2db-web" target="_blank" rel="noopener">@T("Source", "الكود المصدري")</a></footer>
@@ -244,7 +274,7 @@
     private AnalysisResult? _result;
     private string _lang = "en", _dialect = "mysql", _fileName = "", _selected = "", _newFrom = "", _newTo = "", _sql = "";
     private string? _error;
-    private bool _busy, _edited, _confirmReset;
+    private bool _busy, _edited, _confirmReset, _diagramFit = true, _addOpen;
     private int _sqlVersion;
     private string _lastCode = "";
     private sealed record DiagramStyle(string Id, string En, string Ar);
@@ -254,7 +284,6 @@
         new("chen", "Chen (ER)", "Chen (ER)"),
         new("graph", "Overview", "نظرة عامة")];
     private string _diagramStyle = "tables", _lastDiagram = "";
-    private string? _diagramNote;
     private int _loadId;
     private DotNetObjectReference<Home>? _self;
     private WorkbookTable? SelectedTable => _result?.Data.Tables.FirstOrDefault(t => t.Name == _selected);
@@ -317,7 +346,7 @@
             ["schema"] = T("Schema", "الجداول"), ["data"] = T("Data", "البيانات"), ["all"] = T("All", "الكل"),
             ["part"] = T("SQL part", "جزء SQL"), ["code"] = T("SQL code", "كود SQL"),
             ["lines"] = T("{0} lines", "{0} سطر"), ["showAll"] = T("Show all {0} lines", "اعرض كل الأسطر ({0})"),
-            ["copy"] = T("Copy", "نسخ"), ["download"] = T("Download", "تنزيل"),
+            ["copy"] = T("Copy", "نسخ"), ["download"] = T("Download .sql", "تنزيل .sql"),
             ["copied"] = T("Copied.", "تم النسخ."), ["copyBlocked"] = T("The browser blocked copying. Use Download instead.", "منع المتصفح النسخ. استخدم التنزيل بدلًا منه."),
             ["empty"] = T("No SQL yet.", "لا يوجد SQL بعد."), ["noData"] = T("The tables have no rows, so there are no INSERT statements.", "الجداول بلا صفوف، لذلك لا توجد أوامر INSERT.")
         };
@@ -338,14 +367,22 @@
     private async Task Open(string name, Func<Task<byte[]>> read)
     {
         if (_busy) return;
-        _result = null; _sql = ""; _fileName = name; _error = null; _busy = true; _diagramNote = null; _loadId++; _edited = false; _confirmReset = false;
+        _result = null; _sql = ""; _fileName = name; _error = null; _busy = true; _loadId++; _edited = false; _confirmReset = false;
         StateHasChanged(); await Task.Delay(30);   // let the page show "working" before the long, single-threaded analysis
         try { var bytes = await read(); var data = WorkbookReader.Read(name, bytes); _result = new AnalysisResult(data, Analyzer.BuildPlan(data)); _selected = data.Tables.FirstOrDefault()?.Name ?? ""; Refresh(); }
         catch (Exception ex) { _error = ex is InvalidDataException ? ex.Message : T("Could not read this file. Check that it is a supported, unprotected spreadsheet.", "تعذرت قراءة الملف. تحقق من أنه ملف مدعوم وغير محمي بكلمة مرور."); }
         finally { _busy = false; }
     }
-    private void AskReset() { if (_edited) _confirmReset = true; else Reset(); }
-    private void Reset() { _result = null; _sql = ""; _fileName = ""; _error = null; _selected = ""; _edited = false; _confirmReset = false; }
+    private async Task AskReset()
+    {
+        if (!_edited) { Reset(); return; }
+        _confirmReset = true;
+        StateHasChanged();
+        await Task.Yield();
+        try { await JS.InvokeVoidAsync("excel2db.focus", "modal-cancel"); } catch (JSException) { }
+    }
+    private async Task Toast(string text, string kind = "ok") { try { await JS.InvokeVoidAsync("excel2db.toast", text, kind); } catch (JSException) { } }
+    private void Reset() { _result = null; _sql = ""; _fileName = ""; _error = null; _selected = ""; _edited = false; _confirmReset = false; _addOpen = false; }
     private void Refresh() { if (_result is not null) { _result.Problems = Analyzer.Check(_result.Data, _result.Plan); _sql = _result.Problems.Count == 0 ? SqlGenerator.Generate(_result.Data, _result.Plan, _dialect) : ""; _sqlVersion++; } }
     private void Edited() { _edited = true; Refresh(); }
     private void ToggleKey(string table, string column, bool on)
@@ -357,7 +394,7 @@
         Edited();
     }
     private void UpdateType(string table, string column, string value) { if (_result is null) return; _result.Plan.Tables[table].Columns[column] = value.Trim(); Edited(); }
-    private void RemoveRelationship(Relationship relationship) { _result?.Plan.Relationships.Remove(relationship); Edited(); }
+    private void RemoveRelationship(Relationship relationship) { _result?.Plan.Relationships.Remove(relationship); Edited(); _ = Toast(T($"Removed {relationship.Table}.{relationship.Column}.", $"تم حذف {relationship.Table}.{relationship.Column}."), "info"); }
     private void UpdateRelationshipKind(Relationship relationship, ChangeEventArgs e) { relationship.Kind = Convert.ToString(e.Value) ?? "one-to-many"; Edited(); }
     private void AddRelationship()
     {
@@ -365,9 +402,9 @@
         var from = _newFrom.Split('.', 2); if (from.Length != 2 || _newTo.StartsWith(from[0] + ".", StringComparison.Ordinal)) return;
         var previous = _result.Plan.Relationships.FirstOrDefault(r => r.Table == from[0] && r.Column == from[1]);
         if (previous is not null) _result.Plan.Relationships.Remove(previous);
-        _result.Plan.Relationships.Add(new Relationship { Table = from[0], Column = from[1], References = _newTo }); _newFrom = ""; _newTo = ""; Edited();
+        _result.Plan.Relationships.Add(new Relationship { Table = from[0], Column = from[1], References = _newTo }); _newFrom = ""; _newTo = ""; _addOpen = false; Edited();
+        _ = Toast(T("Relationship added.", "تمت إضافة العلاقة."));
     }
-    private async Task DownloadSql() => await JS.InvokeVoidAsync("excel2db.download", SafeBase() + "." + _dialect + ".sql", _sql, "text/plain;charset=utf-8");
     private async Task DownloadSqlite()
     {
         if (_result is null || _result.Problems.Count > 0) return;
@@ -416,12 +453,12 @@
         try
         {
             await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
-            _diagramNote = T($"{label} copied. Paste it into a {label} editor to see the diagram.", $"تم نسخ {label}. الصقه في محرر {label} لترى المخطط.");
+            await Toast(T($"{label} copied. Paste it into a {label} editor to see the diagram.", $"تم نسخ {label}. الصقه في محرر {label} لترى المخطط."));
         }
         catch (JSException)
         {
             await JS.InvokeVoidAsync("excel2db.download", $"{SafeBase()}.{extension}", text, "text/plain;charset=utf-8");
-            _diagramNote = T($"Copying was blocked, so the {label} file was downloaded instead.", $"منع المتصفح النسخ، فتم تنزيل ملف {label} بدلاً منه.");
+            await Toast(T($"Copying was blocked, so the {label} file was downloaded instead.", $"منع المتصفح النسخ، فتم تنزيل ملف {label} بدلاً منه."), "info");
         }
     }
 

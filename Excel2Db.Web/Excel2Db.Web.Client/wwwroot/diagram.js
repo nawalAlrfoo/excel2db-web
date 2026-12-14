@@ -2,8 +2,9 @@
 // Called from Pages/Home.razor through JS interop. The plan comes from .NET (camelCase) or from the
 // Python library (snake_case), so both spellings are read.
 (() => {
-  const COLORS = ["#F3D86E", "#F5B8D8", "#A7B46C", "#B8C9EE", "#EDE6D6", "#F2C9A0"];
-  const INK = "#161616", PINK = "#B8407D", GREEN = "#4d5a1f", PAPER = "#FBF8F0", LINE = "#d9d0bc";
+  // muted header tones that sit on the beige surface; teal marks the selected table and its links
+  const COLORS = ["#EBD9A6", "#E9CFD6", "#CFD9BC", "#CFDAE6", "#E4DCCF", "#EED3BD"];
+  const INK = "#1E2627", PINK = "#0F5459", GREEN = "#7A5A12", PAPER = "#FAF8F4", LINE = "#D6CDBF";
   const MONO = "JetBrains Mono, Tajawal, monospace", SANS = "DM Sans, Tajawal, sans-serif";
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -141,7 +142,7 @@
 
   const perRowFor = (avail, w, gap, n) => Math.max(1, Math.min(n, Math.floor((avail + gap) / (w + gap))));
   const svg = (w, h, body, label) =>
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}"><rect width="100%" height="100%" fill="#EDE6D6"/>${body}</svg>`;
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}"><rect width="100%" height="100%" fill="#F3EEE7"/>${body}</svg>`;
 
   // a curved link from the side of box a (row y1) to the side of box b (row y2)
   function link(a, y1, b, y2) {
@@ -192,15 +193,17 @@
       const fks = new Set(m.rels.filter((r) => r.table === name).map((r) => r.column));
       const on = name === selected;
       boxes += `<g class="tbl" data-table="${esc(name)}" style="cursor:pointer">` +
-        `<rect x="${p.x}" y="${p.y}" width="${W}" height="${p.h}" rx="14" fill="${PAPER}" stroke="${on ? PINK : LINE}" stroke-width="${on ? 2.5 : 1.2}"/>` +
-        `<path d="M${p.x},${p.y + 14}a14,14 0 0 1 14,-14h${W - 28}a14,14 0 0 1 14,14v${HEAD - 14}h-${W}z" fill="${COLORS[i % COLORS.length]}"/>` +
+        `<rect x="${p.x + 3}" y="${p.y + 3}" width="${W}" height="${p.h}" rx="8" fill="${on ? PINK : INK}"/>` +
+        `<rect x="${p.x}" y="${p.y}" width="${W}" height="${p.h}" rx="8" fill="${PAPER}" stroke="${on ? PINK : INK}" stroke-width="${on ? 2.5 : 1.6}"/>` +
+        `<path d="M${p.x + 0.8},${p.y + 8}a7.2,7.2 0 0 1 7.2,-7.2h${W - 16}a7.2,7.2 0 0 1 7.2,7.2v${HEAD - 8.8}h-${W - 1.6}z" fill="${COLORS[i % COLORS.length]}"/>` +
+        `<line x1="${p.x}" y1="${p.y + HEAD}" x2="${p.x + W}" y2="${p.y + HEAD}" stroke="${INK}" stroke-width="1.2"/>` +
         `<text x="${p.x + 12}" y="${p.y + 22}" font-family="${MONO}" font-size="13" font-weight="700" fill="${INK}">${esc(cut(name, 24))}</text>`;
       t.cols.forEach((col, j) => {
         const y = p.y + HEAD + j * ROW + 16;
         const mark = t.pk.includes(col) ? "PK" : fks.has(col) ? "FK" : "";
         const under = t.pk.includes(col) ? ` text-decoration="underline"` : "";
         boxes += `<text x="${p.x + 12}" y="${y}" font-family="${MONO}" font-size="11.5" fill="${INK}"${under}>${esc(cut(col, withTypes ? 16 : 20))}</text>`;
-        if (withTypes) boxes += `<text x="${p.x + W - 40}" y="${y}" text-anchor="end" font-family="${MONO}" font-size="10" fill="#6B6559">${esc(cut(String(t.types[col] || ""), 14))}</text>`;
+        if (withTypes) boxes += `<text x="${p.x + W - 40}" y="${y}" text-anchor="end" font-family="${MONO}" font-size="10" fill="#5A5852">${esc(cut(String(t.types[col] || ""), 14))}</text>`;
         if (mark) boxes += `<text x="${p.x + W - 12}" y="${y}" text-anchor="end" font-family="${SANS}" font-size="10" font-weight="700" fill="${mark === "PK" ? PINK : GREEN}">${mark}</text>`;
       });
       boxes += `</g>`;
@@ -218,7 +221,7 @@
     const label = (x, y, text) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="${SANS}" font-size="13" font-weight="700" fill="${PINK}">${text}</text>`;
     const diamond = (x, y, text, hot) => {
       const w = Math.max(70, text.length * 7 + 30), h = 40;
-      return `<path d="M${x},${y - h / 2}L${x + w / 2},${y}L${x},${y + h / 2}L${x - w / 2},${y}Z" fill="#F5B8D8" stroke="${hot ? PINK : INK}" stroke-width="${hot ? 2.2 : 1.3}"/>` +
+      return `<path d="M${x},${y - h / 2}L${x + w / 2},${y}L${x},${y + h / 2}L${x - w / 2},${y}Z" fill="#D9E8E6" stroke="${hot ? PINK : INK}" stroke-width="${hot ? 2.2 : 1.3}"/>` +
         `<text x="${x}" y="${y + 4}" text-anchor="middle" font-family="${MONO}" font-size="10.5" fill="${INK}">${esc(cut(text, 18))}</text>`;
     };
     const edge = (a, b, hot) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${hot ? PINK : INK}" stroke-width="${hot ? 2.2 : 1.3}"/>`;
@@ -293,14 +296,14 @@
       const hot = selected && (r.table === selected || r.refTable === selected);
       body += `<line x1="${a.x + (dx / len) * ra}" y1="${a.y + (dy / len) * ra}" x2="${b.x - (dx / len) * rb}" y2="${b.y - (dy / len) * rb}" stroke="${hot ? PINK : INK}" stroke-width="${hot ? 2.4 : 1.5}" opacity="${selected && !hot ? 0.2 : 0.9}" marker-end="url(#${hot ? "arrhot" : "arr"})"/>`;
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      body += `<text x="${mx}" y="${my - 5}" text-anchor="middle" font-family="${MONO}" font-size="10" fill="#6B6559" opacity="${selected && !hot ? 0.3 : 1}">${esc(cut(r.column, 18))}</text>`;
+      body += `<text x="${mx}" y="${my - 5}" text-anchor="middle" font-family="${MONO}" font-size="10" fill="#5A5852" opacity="${selected && !hot ? 0.3 : 1}">${esc(cut(r.column, 18))}</text>`;
     }
     m.names.forEach((name, i) => {
       const p = pos[name], r = rOf(name), on = name === selected;
       const ring = m.junctions[name] ? ` stroke-dasharray="5 4"` : "";
       body += `<g class="tbl" data-table="${esc(name)}" style="cursor:pointer"><circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${COLORS[i % COLORS.length]}" stroke="${on ? PINK : INK}" stroke-width="${on ? 3 : 1.4}"${ring}/>` +
         `<text x="${p.x}" y="${p.y + 1}" text-anchor="middle" font-family="${MONO}" font-size="12" font-weight="700" fill="${INK}">${esc(cut(name, 14))}</text>` +
-        (counts?.[name] != null ? `<text x="${p.x}" y="${p.y + 16}" text-anchor="middle" font-family="${SANS}" font-size="10.5" fill="#3b382f">${counts[name]} rows</text>` : "") + `</g>`;
+        (counts?.[name] != null ? `<text x="${p.x}" y="${p.y + 16}" text-anchor="middle" font-family="${SANS}" font-size="10.5" fill="#3E3B35">${counts[name]} rows</text>` : "") + `</g>`;
     });
     return svg(F.width, F.height, body, "Overview of tables");
   }
