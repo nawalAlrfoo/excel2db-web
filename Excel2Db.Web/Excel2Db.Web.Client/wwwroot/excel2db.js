@@ -36,3 +36,37 @@ window.excel2db = {
         }
     }
 };
+
+// Highlights the sidebar link of the section in view, and tells the step bar when Export is reached.
+window.excel2dbSpy = (() => {
+    let observer = null, watched = "";
+    const visible = new Map();
+    function update() {
+        let best = null;
+        for (const [id, ratio] of visible) if (ratio > 0 && (!best || ratio > visible.get(best))) best = id;
+        if (!best) return;
+        document.querySelectorAll("[data-spy]").forEach(a => {
+            const on = a.dataset.spy === best;
+            a.classList.toggle("active", on);
+            if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+        });
+        const steps = document.querySelector(".steps");
+        if (steps) steps.dataset.at = best === "export" ? "export" : "review";
+    }
+    return {
+        watch: () => {
+            const sections = [...document.querySelectorAll("[data-section]")];
+            const key = sections.map(s => s.id).join("|");
+            if (key === watched) return;
+            watched = key;
+            observer?.disconnect();
+            visible.clear();
+            if (!sections.length) return;
+            observer = new IntersectionObserver(entries => {
+                for (const e of entries) visible.set(e.target.id, e.isIntersecting ? e.intersectionRatio : 0);
+                update();
+            }, { rootMargin: "-20% 0px -55% 0px", threshold: [0, 0.1, 0.25, 0.5, 0.75, 1] });
+            sections.forEach(s => observer.observe(s));
+        }
+    };
+})();
