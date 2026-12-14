@@ -89,6 +89,56 @@
     return { pos, width: pad * 2 + cols.length * w + (cols.length - 1) * gapX, height };
   }
 
+  // a small force layout: linked tables pull together, all tables push apart. Deterministic, so the same file
+  // always gives the same picture. Starts from the layered order so related tables begin near each other.
+  function forceLayout(m, names, k, boxW, boxH, pad) {
+    const n = names.length, idx = Object.fromEntries(names.map((x, i) => [x, i]));
+    const edges = [];
+    for (const r of m.rels) if (idx[r.table] != null && idx[r.refTable] != null && r.table !== r.refTable) edges.push([idx[r.table], idx[r.refTable]]);
+    for (const [j, [a, b]] of Object.entries(m.junctions)) if (idx[a] != null && idx[b] != null && a !== b) edges.push([idx[a], idx[b]]);
+    const order = (layered(m, names, 1, 1, () => 1) || { pos: {} }).pos;
+    const start = names.slice().sort((a, b) => ((order[a]?.x ?? 0) - (order[b]?.x ?? 0)) || ((order[a]?.y ?? 0) - (order[b]?.y ?? 0)));
+    const R = Math.max(k, (n * k) / (2 * Math.PI));
+    const x = new Array(n), y = new Array(n);
+    start.forEach((name, i) => { const a = (2 * Math.PI * i) / n; x[idx[name]] = R * Math.cos(a); y[idx[name]] = R * Math.sin(a) * 0.7; });
+    for (let it = 0, temp = k; it < 600; it++, temp *= 0.992) {
+      const dx = new Array(n).fill(0), dy = new Array(n).fill(0);
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        const ex = x[i] - x[j], ey = y[i] - y[j], d = Math.hypot(ex / 1.5, ey) || 0.01;   // boxes are wide: count side gaps as smaller
+        const f = (k * k) / d;
+        dx[i] += (ex / d) * f; dy[i] += (ey / d) * f; dx[j] -= (ex / d) * f; dy[j] -= (ey / d) * f;
+      }
+      for (const [a, b] of edges) {
+        const ex = x[a] - x[b], ey = y[a] - y[b], d = Math.hypot(ex, ey) || 0.01, f = (d * d) / k;
+        dx[a] -= (ex / d) * f; dy[a] -= (ey / d) * f; dx[b] += (ex / d) * f; dy[b] += (ey / d) * f;
+      }
+      for (let i = 0; i < n; i++) {
+        dx[i] -= x[i] * 0.02; dy[i] -= y[i] * 0.02;                                     // keep it compact
+        const d = Math.hypot(dx[i], dy[i]) || 0.01, step = Math.min(d, temp);
+        x[i] += (dx[i] / d) * step; y[i] += (dy[i] / d) * step;
+      }
+    }
+    // screens are wide: turn a tall picture on its side
+    if (Math.max(...y) - Math.min(...y) > Math.max(...x) - Math.min(...x)) for (let i = 0; i < n; i++) [x[i], y[i]] = [y[i] * 1.4, x[i] / 1.4];
+    // pull apart any boxes that still overlap
+    for (let pass = 0; pass < 60; pass++) {
+      let moved = false;
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        const ox = boxW + 40 - Math.abs(x[i] - x[j]), oy = boxH + 50 - Math.abs(y[i] - y[j]);
+        if (ox > 0 && oy > 0) {
+          moved = true;
+          if (ox < oy) { const s = (x[i] < x[j] ? -1 : 1) * ox / 2; x[i] += s; x[j] -= s; }
+          else { const s = (y[i] < y[j] ? -1 : 1) * oy / 2; y[i] += s; y[j] -= s; }
+        }
+      }
+      if (!moved) break;
+    }
+    const minX = Math.min(...x), minY = Math.min(...y);
+    const pos = {};
+    names.forEach((name, i) => { pos[name] = { x: x[i] - minX + pad, y: y[i] - minY + pad, w: boxW, h: boxH }; });
+    return { pos, width: Math.max(...x) - minX + boxW + 2 * pad, height: Math.max(...y) - minY + boxH + 2 * pad };
+  }
+
   const perRowFor = (avail, w, gap, n) => Math.max(1, Math.min(n, Math.floor((avail + gap) / (w + gap))));
   const svg = (w, h, body, label) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}"><rect width="100%" height="100%" fill="#EDE6D6"/>${body}</svg>`;
@@ -162,7 +212,7 @@
   function drawChen(m, avail, selected) {
     const entities = m.names.filter((n) => !m.junctions[n]);
     const W = 150, H = 48, GAP = 190;
-    const L = layered(m, entities, W, GAP, () => H, 70, 130) || grid(entities, W, GAP, perRowFor(avail, W, GAP, entities.length), () => H, 70, 150);
+    const L = entities.length > 1 ? forceLayout(m, entities, 230, W, H, 70) : grid(entities, W, GAP, 1, () => H, 70, 150);
     const center = (n) => ({ x: L.pos[n].x + W / 2, y: L.pos[n].y + H / 2 });
     let body = "";
     const label = (x, y, text) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="${SANS}" font-size="13" font-weight="700" fill="${PINK}">${text}</text>`;
@@ -173,12 +223,27 @@
     };
     const edge = (a, b, hot) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${hot ? PINK : INK}" stroke-width="${hot ? 2.2 : 1.3}"/>`;
     const near = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - 8 });
+    // put each diamond on its line where it does not sit on another diamond or a table
+    const placed = [];
+    const boxes = entities.map((n) => L.pos[n]);
+    const freeSpot = (a, b) => {
+      let best = null, bestScore = Infinity;
+      for (const t of [0.5, 0.4, 0.6, 0.32, 0.68, 0.25, 0.75]) {
+        const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+        let score = Math.abs(t - 0.5);
+        for (const q of placed) if (Math.abs(q.x - p.x) < 95 && Math.abs(q.y - p.y) < 44) score += 10;
+        for (const r of boxes) if (p.x > r.x - 45 && p.x < r.x + r.w + 45 && p.y > r.y - 50 && p.y < r.y + r.h + 22) score += 10;
+        if (score < bestScore) { bestScore = score; best = p; }
+      }
+      placed.push(best);
+      return best;
+    };
 
     // one relationship diamond per Foreign Key (junction tables become one M:N diamond)
     for (const r of m.rels) {
       if (m.junctions[r.table]) continue;
       const a = center(r.table), b = center(r.refTable);
-      const mid = r.table === r.refTable ? { x: a.x + W, y: a.y - 60 } : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const mid = r.table === r.refTable ? { x: a.x + W, y: a.y - 60 } : freeSpot(a, b);
       const hot = selected && (r.table === selected || r.refTable === selected);
       body += edge(a, mid, hot) + edge(mid, b, hot);
       const many = r.kind === "one-to-one" ? "1" : "N";
@@ -188,7 +253,7 @@
     }
     for (const [name, [left, right]] of Object.entries(m.junctions)) {
       const a = center(left), b = center(right);
-      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + (a.y === b.y ? 0 : 0) };
+      const mid = freeSpot(a, b);
       const hot = selected && [name, left, right].includes(selected);
       body += edge(a, mid, hot) + edge(mid, b, hot);
       const p1 = near(a, mid, 0.55), p2 = near(b, mid, 0.55);
@@ -214,14 +279,9 @@
 
   // ---------- style 4: overview graph (tables only, around a circle) ----------
   function drawGraph(m, avail, selected, counts) {
-    const n = m.names.length;
-    const R = n <= 1 ? 0 : Math.max(120, n * 34);
-    const size = 2 * R + 220, cx = size / 2, cy = size / 2;
-    const pos = {};
-    m.names.forEach((name, i) => {
-      const a = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, n);
-      pos[name] = { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) };
-    });
+    const F = forceLayout(m, m.names, 150, 110, 110, 20);
+    const size = 0, pos = {};
+    for (const name of m.names) pos[name] = { x: F.pos[name].x + 55, y: F.pos[name].y + 55 };
     let body = `<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="${INK}"/></marker>` +
       `<marker id="arrhot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="${PINK}"/></marker></defs>`;
     const rOf = (name) => 34 + Math.min(18, Math.sqrt(counts?.[name] || 1));
@@ -242,7 +302,7 @@
         `<text x="${p.x}" y="${p.y + 1}" text-anchor="middle" font-family="${MONO}" font-size="12" font-weight="700" fill="${INK}">${esc(cut(name, 14))}</text>` +
         (counts?.[name] != null ? `<text x="${p.x}" y="${p.y + 16}" text-anchor="middle" font-family="${SANS}" font-size="10.5" fill="#3b382f">${counts[name]} rows</text>` : "") + `</g>`;
     });
-    return svg(size, size, body, "Overview of tables");
+    return svg(F.width, F.height, body, "Overview of tables");
   }
 
   // ---------- text formats ----------
@@ -327,10 +387,15 @@
         const s = state[elementId];
         if (g && s?.dotnet) s.dotnet.invokeMethodAsync("SelectFromDiagram", g.dataset.table);
       });
-      let timer;
+      let timer, lastWidth = el.clientWidth;
       window.addEventListener("resize", () => {
         clearTimeout(timer);
-        timer = setTimeout(() => { const s = state[elementId]; if (s) draw(elementId, s.plan, s.style, s.selected, s.counts, s.dotnet); }, 150);
+        timer = setTimeout(() => {
+          const s = state[elementId];
+          if (!s || el.clientWidth === lastWidth) return;          // only a new width changes the layout
+          lastWidth = el.clientWidth;
+          draw(elementId, s.plan, s.style, s.selected, s.counts, s.dotnet);
+        }, 150);
       });
     }
   }
