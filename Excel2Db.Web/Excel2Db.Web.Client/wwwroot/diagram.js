@@ -3,7 +3,7 @@
 // Python library (snake_case), so both spellings are read.
 (() => {
   // muted header tones that sit on the beige surface; teal marks the selected table and its links
-  const COLORS = ["#EBD9A6", "#E9CFD6", "#CFD9BC", "#CFDAE6", "#E4DCCF", "#EED3BD"];
+  const COLORS = ["#CFE5E2"];   // one header color for every table: the mint used across the page
   const INK = "#1E2627", PINK = "#0F5459", GREEN = "#7A5A12", PAPER = "#FAF8F4", LINE = "#D6CDBF";
   const MONO = "JetBrains Mono, Tajawal, monospace", SANS = "DM Sans, Tajawal, sans-serif";
 
@@ -287,7 +287,8 @@
     for (const name of m.names) pos[name] = { x: F.pos[name].x + 55, y: F.pos[name].y + 55 };
     let body = `<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="${INK}"/></marker>` +
       `<marker id="arrhot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="${PINK}"/></marker></defs>`;
-    const rOf = (name) => 34 + Math.min(18, Math.sqrt(counts?.[name] || 1));
+    // big enough for the name (12px mono is about 7.3px a letter) and growing a little with the rows
+    const rOf = (name) => Math.max(34 + Math.min(18, Math.sqrt(counts?.[name] || 1)), Math.min(name.length, 14) * 3.9 + 10);
     for (const r of m.rels) {
       const a = pos[r.table], b = pos[r.refTable];
       if (r.table === r.refTable) continue;
@@ -295,8 +296,13 @@
       const ra = rOf(r.table), rb = rOf(r.refTable) + 4;
       const hot = selected && (r.table === selected || r.refTable === selected);
       body += `<line x1="${a.x + (dx / len) * ra}" y1="${a.y + (dy / len) * ra}" x2="${b.x - (dx / len) * rb}" y2="${b.y - (dy / len) * rb}" stroke="${hot ? PINK : INK}" stroke-width="${hot ? 2.4 : 1.5}" opacity="${selected && !hot ? 0.2 : 0.9}" marker-end="url(#${hot ? "arrhot" : "arr"})"/>`;
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      body += `<text x="${mx}" y="${my - 5}" text-anchor="middle" font-family="${MONO}" font-size="10" fill="#5A5852" opacity="${selected && !hot ? 0.3 : 1}">${esc(cut(r.column, 18))}</text>`;
+      // the label sits halfway along the visible part of the line, with a halo so crossing lines do not hide it
+      const len2 = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      if (len2 - ra - rb > 70) {
+        const t = (ra + (len2 - ra - rb) / 2) / len2;
+        const mx = a.x + (b.x - a.x) * t, my = a.y + (b.y - a.y) * t;
+        body += `<text x="${mx}" y="${my - 5}" text-anchor="middle" font-family="${MONO}" font-size="10" fill="${hot ? PINK : "#56544E"}" stroke="#F3EEE7" stroke-width="4" paint-order="stroke" opacity="${selected && !hot ? 0.35 : 1}">${esc(cut(r.column, 18))}</text>`;
+      }
     }
     m.names.forEach((name, i) => {
       const p = pos[name], r = rOf(name), on = name === selected;

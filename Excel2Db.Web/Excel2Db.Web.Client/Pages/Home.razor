@@ -32,12 +32,13 @@
                 <li class="@(_result is null ? "" : "on review")"><span class="dot">2</span><b>@T("Review", "راجع")</b></li>
                 <li class="@(_result is null ? "" : "export")"><span class="dot">3</span><b>@T("Export", "صدّر")</b></li>
             </ol>
+            <button type="button" class="btn small top-lang" @onclick="ToggleLanguage" lang="@(_lang == "en" ? "ar" : "en")">@(_lang == "en" ? "العربية" : "English")</button>
             <div class="engine @(_busy ? "busy" : _result is null ? "ready" : "hide")" role="status" aria-live="polite"><span class="dot"></span>@(_busy ? T("Analyzing…", "جارٍ التحليل…") : _result is null ? T("Ready for a file", "جاهز لاستقبال ملف") : T("Analysis done", "اكتمل التحليل"))</div>
         </div>
 
         @if (_error is not null)
         {
-            <div class="alert danger" role="alert"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></svg><p>@_error</p><button type="button" class="x" data-tip="@T("Dismiss", "إغلاق")" aria-label="@T("Dismiss", "إغلاق")" @onclick="() => _error = null"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+            <div class="alert danger" role="alert"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></svg><p>@Msg(_error)</p><button type="button" class="x" data-tip="@T("Dismiss", "إغلاق")" aria-label="@T("Dismiss", "إغلاق")" @onclick="() => _error = null"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
         }
 
         @if (_result is null)
@@ -165,7 +166,7 @@
                 <div class="sec-head"><h2>@T("Relationships", "العلاقات")</h2><span class="hint">@T("Each Foreign Key and the key it points to. Change the kind or remove a wrong one.", "كل مفتاح خارجي والمفتاح الذي يشير إليه. غيّر النوع أو احذف الخاطئ.")</span></div>
                 @if (_result.Problems.Count > 0)
                 {
-                    <div class="alert danger problems" id="problems" role="alert"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></svg><div><b>@T("Fix these before exporting", "أصلح هذه قبل التصدير")</b><ul>@foreach (var problem in _result.Problems){<li dir="auto">@problem</li>}</ul></div></div>
+                    <div class="alert danger problems" id="problems" role="alert"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></svg><div><b>@T("Fix these before exporting", "أصلح هذه قبل التصدير")</b><ul>@foreach (var problem in _result.Problems){<li dir="auto">@Msg(problem)</li>}</ul></div></div>
                 }
                 @if (_result.Plan.Relationships.Count == 0)
                 {
@@ -293,6 +294,7 @@
         .Where(x => x.Refs.Count == 2)
         .Select(x => (x.Refs[0], x.Refs[1], x.Via)).ToList();
     private string T(string en, string ar) => _lang == "ar" ? ar : en;
+    private string Msg(string? message) => message is null ? "" : _lang == "ar" ? Messages.Arabic(message) : message;
     private int KeyedTables => _result?.Plan.Tables.Values.Count(t => t.PrimaryKey.Count > 0) ?? 0;
     private static string N(int n) => n.ToString("N0", CultureInfo.InvariantCulture);
 
@@ -329,7 +331,17 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender) { try { _lang = await JS.InvokeAsync<string>("excel2db.getLanguage") == "ar" ? "ar" : "en"; await JS.InvokeVoidAsync("excel2db.setLanguage", _lang); StateHasChanged(); } catch (JSException) { } }
+        if (firstRender)
+        {
+            try
+            {
+                _lang = await JS.InvokeAsync<string>("excel2db.getLanguage") == "ar" ? "ar" : "en";
+                await JS.InvokeVoidAsync("excel2db.setLanguage", _lang);
+                _diagramFit = !await JS.InvokeAsync<bool>("excel2db.isNarrow");   // on a phone a fitted diagram is too small to read
+                StateHasChanged();
+            }
+            catch (JSException) { }
+        }
         await DrawDiagram();
         await RenderCode();
         try { await JS.InvokeVoidAsync("excel2dbSpy.watch"); } catch (JSException) { }

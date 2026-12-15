@@ -1,4 +1,5 @@
 window.excel2db = {
+    isNarrow: () => matchMedia("(max-width: 820px)").matches,
     getLanguage: () => localStorage.getItem("excel2db-lang") || "en",
     setLanguage: language => {
         const value = language === "ar" ? "ar" : "en";

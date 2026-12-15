@@ -84,6 +84,9 @@ public static class Analyzer
             if (split.Length != 2) { problems.Add($"Relationship target '{rel.References}' is invalid"); continue; }
             var target = data.Tables.FirstOrDefault(t => t.Name == split[0]);
             if (target is null || !target.Columns.Contains(split[1])) { problems.Add($"{rel.References} does not exist"); continue; }
+            // a Foreign Key must point to the whole Primary Key of the other table, or the database rejects it
+            if (!plan.Tables.TryGetValue(split[0], out var targetPlan) || targetPlan.PrimaryKey.Count != 1 || targetPlan.PrimaryKey[0] != split[1])
+                problems.Add($"{rel.Table}.{rel.Column} points to {rel.References}, which is not the Primary Key of {split[0]}");
             var fkIndex = table.Columns.IndexOf(rel.Column); var pkIndex = target.Columns.IndexOf(split[1]);
             var targets = KeySet(target.Rows.Select(r => r[pkIndex]));
             var missing = table.Rows.Select(r => r[fkIndex]).Where(v => v is not null && !targets.Contains(ValueKey(v))).Take(5).ToList();
