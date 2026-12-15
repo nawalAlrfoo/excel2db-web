@@ -10,4 +10,8 @@ if ! command -v dotnet >/dev/null 2>&1; then
   export PATH="$HOME/.dotnet:$PATH"
 fi
 dotnet publish Excel2Db.Web/Excel2Db.Web.Client/Excel2Db.Web.Client.csproj -c Release -o publish
+# a new number for every deploy, so returning visitors load the new app and not a cached one
+build="${VERCEL_GIT_COMMIT_SHA:-$(date +%s)}"
+sed -i "s/__BUILD__/${build:0:12}/g" publish/wwwroot/index.html
+rm -f publish/wwwroot/index.html.gz publish/wwwroot/index.html.br
 touch publish/wwwroot/.nojekyll

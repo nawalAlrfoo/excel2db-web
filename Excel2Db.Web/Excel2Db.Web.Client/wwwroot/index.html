@@ -47,7 +47,12 @@
         <a href="." class="reload">Reload</a>
     </div>
 
-    <script src="_framework/blazor.webassembly.js"></script>
+    <!-- blazor.webassembly.js and dotnet.js keep the same name in every build; the build number makes
+         browsers fetch the new ones after each deploy (build.sh fills it in on Vercel) -->
+    <script src="_framework/blazor.webassembly.js?v=__BUILD__" autostart="false"></script>
+    <script>
+        Blazor.start({ loadBootResource: (type, name, defaultUri) => type === "dotnetjs" ? defaultUri + "?v=__BUILD__" : defaultUri });
+    </script>
     <script src="vendor/sql-wasm-inline.js"></script>
     <script src="excel2db.js"></script>
     <script src="diagram.js"></script>
