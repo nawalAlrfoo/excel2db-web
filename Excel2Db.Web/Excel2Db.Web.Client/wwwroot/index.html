@@ -6,11 +6,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>excel2db — Excel to database</title>
     <base href="/" />
-    <meta name="description" content="Turn Excel and CSV files into database schemas locally in your browser." />
+    <meta name="description" content="Turn an Excel or CSV file into a database: excel2db finds Primary Keys and relationships, draws the diagram and writes SQL for six databases. Everything runs in your browser." />
+    <meta name="theme-color" content="#0F5459" />
+    <link rel="canonical" href="https://excel2db.nawal.pro/" />
+    <!-- link previews (LinkedIn, WhatsApp, X) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="excel2db" />
+    <meta property="og:title" content="excel2db — turn an Excel file into a database" />
+    <meta property="og:description" content="Finds Primary Keys and relationships, draws the diagram and writes SQL for MySQL, PostgreSQL, SQL Server, Oracle and SQLite. All in your browser." />
+    <meta property="og:url" content="https://excel2db.nawal.pro/" />
+    <meta property="og:image" content="https://excel2db.nawal.pro/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="excel2db: an Excel file turned into tables with keys and relationships" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="ar_JO" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Tajawal:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" />
     <link rel="stylesheet" href="app.css" />
-    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <style>
         #boot { min-height: 100vh; display: grid; place-items: center; font-family: 'DM Sans', system-ui, sans-serif; background: #F6F1E4; color: #6B6559; }
         #boot b { display: block; font-size: 30px; color: #161616; margin-bottom: 8px; text-align: center; }
@@ -35,6 +52,13 @@
     <script src="excel2db.js"></script>
     <script src="diagram.js"></script>
     <script src="code.js"></script>
+    <script>
+        // Vercel Web Analytics (no cookies): only on the published site, not when running locally
+        if (/(^|\.)nawal\.pro$|\.vercel\.app$/.test(location.hostname)) {
+            window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+            const s = document.createElement("script"); s.defer = true; s.src = "/_vercel/insights/script.js"; document.head.appendChild(s);
+        }
+    </script>
 </body>
 
 </html>

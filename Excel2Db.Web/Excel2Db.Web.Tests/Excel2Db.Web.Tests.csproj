@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- the tests compile the app's Core files directly, so they run as ordinary .NET code, not in WebAssembly -->
+  <ItemGroup>
+    <Compile Include="..\Excel2Db.Web.Client\Core\Analyzer.cs" Link="Core\Analyzer.cs" />
+    <Compile Include="..\Excel2Db.Web.Client\Core\Models.cs" Link="Core\Models.cs" />
+    <Compile Include="..\Excel2Db.Web.Client\Core\SqlGenerator.cs" Link="Core\SqlGenerator.cs" />
+    <Compile Include="..\Excel2Db.Web.Client\Core\Messages.cs" Link="Core\Messages.cs" />
+  </ItemGroup>
+
+</Project>
